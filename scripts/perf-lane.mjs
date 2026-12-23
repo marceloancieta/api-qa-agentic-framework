@@ -40,7 +40,9 @@
  *
  * Verdict. The lane judges correctness only: every request must answer its expected status. Latency
  * is judged once, by the quality gate's `p95_latency` check with `format: k6-summary`, which reads
- * the summary this lane writes (reports/perf/<out>.json). Response bodies are discarded.
+ * the summary this lane writes (reports/perf/<out>.json). The pack's latency `budgets` (perf.json,
+ * GATE-37) travel in the plan next to it, so a run is judged by the budgets it ran with. Response
+ * bodies are discarded.
  *
  *   node scripts/perf-lane.mjs --service pack [--base api-url] [--actor name] [--out name]
  *                              [--rate n] [--duration 30s] [--vus n]
@@ -92,7 +94,8 @@ export const K6_STARTUP_MS = 10_000;
 /** The variables that carry the credential from the lane, through docker, to k6. */
 export const AUTH_HEADER_VAR = 'QA_PERF_AUTH_HEADER';
 export const AUTH_VALUE_VAR = 'QA_PERF_AUTH_VALUE';
-const PACK_KEYS = ['$comment', 'params', 'anonymous', 'exclude'];
+const PACK_KEYS = ['$comment', 'params', 'anonymous', 'exclude', 'budgets'];
+const BUDGET_KEYS = ['fail_above_ms', 'review_above_ms'];
 const TOKEN_TYPES = ['login', 'oauth2_client_credentials'];
 
 // ---------------------------------------------------------------------------------------------
@@ -206,14 +209,36 @@ export function resolveAuth(
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isValue = (value) => ['string', 'number', 'boolean'].includes(typeof value);
 
+/** What is wrong with one operation's budget, `{ fail_above_ms, review_above_ms? }`; [] when nothing. */
+function budgetProblems(operation, budget) {
+  const where = `budgets["${operation}"]`;
+  if (!isObject(budget)) return [`${where} must be an object`];
+  const problems = Object.keys(budget)
+    .filter((key) => !BUDGET_KEYS.includes(key))
+    .map((key) => `${where} has an unknown key "${key}" (known: ${BUDGET_KEYS.join(', ')})`);
+  for (const key of BUDGET_KEYS) {
+    if (key === 'review_above_ms' && !(key in budget)) continue;
+    if (!Number.isFinite(budget[key]) || budget[key] <= 0) {
+      problems.push(`${where}.${key} must be a number of milliseconds above 0`);
+    }
+  }
+  if (budget.review_above_ms > budget.fail_above_ms) {
+    problems.push(
+      `${where}.review_above_ms must be <= fail_above_ms: between the two is REVIEW, above is FAIL`,
+    );
+  }
+  return problems;
+}
+
 /**
- * services/<pack>/perf.json, checked: `{ params, anonymous, exclude }`, each an object (empty when
- * the pack has no file). Throws with the file and the problem.
+ * services/<pack>/perf.json, checked: `{ params, anonymous, exclude, budgets }`, each an object
+ * (empty when the pack has no file). Throws with the file and the problem.
  */
 export function readPackFile(pack, root = REPO_ROOT) {
   const file = join('services', pack, PACK_FILE);
   const text = readTextIfExists(join(root, file));
-  if (text === null) return { params: {}, anonymous: {}, exclude: {} };
+  const empty = { params: {}, anonymous: {}, exclude: {}, budgets: {} };
+  if (text === null) return empty;
   let config;
   try {
     config = JSON.parse(text);
@@ -224,7 +249,7 @@ export function readPackFile(pack, root = REPO_ROOT) {
   const problems = Object.keys(config)
     .filter((key) => !PACK_KEYS.includes(key))
     .map((key) => `unknown key "${key}" (known: ${PACK_KEYS.join(', ')})`);
-  for (const key of ['params', 'anonymous', 'exclude']) {
+  for (const key of ['params', 'anonymous', 'exclude', 'budgets']) {
     if (key in config && !isObject(config[key])) problems.push(`"${key}" must be an object`);
   }
   for (const [name, value] of Object.entries(isObject(config.params) ? config.params : {})) {
@@ -238,8 +263,13 @@ export function readPackFile(pack, root = REPO_ROOT) {
       }
     }
   }
+  for (const [operation, budget] of Object.entries(
+    isObject(config.budgets) ? config.budgets : {},
+  )) {
+    problems.push(...budgetProblems(operation, budget));
+  }
   if (problems.length > 0) throw new Error(`${file}: ${problems.join('; ')}`);
-  return { params: {}, anonymous: {}, exclude: {}, ...config };
+  return { ...empty, ...config };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -285,8 +315,8 @@ export function derivePlan(
 ) {
   const gets = model.operations.filter((operation) => operation.method === 'GET');
   const known = new Set(gets.map((operation) => operation.key));
-  const stale = ['anonymous', 'exclude'].flatMap((key) =>
-    Object.keys(pack[key])
+  const stale = ['anonymous', 'exclude', 'budgets'].flatMap((key) =>
+    Object.keys(pack[key] ?? {})
       .filter((name) => !known.has(name))
       .map((name) => `${key}["${name}"]`),
   );
@@ -499,6 +529,15 @@ export async function perfLane(
     log(`perf-lane: ${request.name} ${request.note}`);
   }
   for (const { name, reason } of plan.skipped) log(`perf-lane: left out ${name}: ${reason}`);
+  const unsent = Object.keys(pack.budgets).filter(
+    (name) => !plan.requests.some((request) => request.name === name),
+  );
+  if (unsent.length > 0) {
+    log(
+      `perf-lane: budgets for operations this run does not send: ${unsent.join(', ')}; the quality ` +
+        'gate cannot judge them and will stop',
+    );
+  }
   if (plan.requests.length === 0) {
     log('perf-lane: no GET operation left to measure; the lane did not run');
     return 2;
@@ -554,7 +593,7 @@ export async function perfLane(
   const auth = { actor: sender.actor, type: sender.auth.type, header: credential?.header ?? null };
   writeFileSync(
     planFile,
-    `${JSON.stringify({ pack: options.service, base: base.url, load: options.load, auth, ...plan }, null, 2)}\n`,
+    `${JSON.stringify({ pack: options.service, base: base.url, load: options.load, auth, budgets: pack.budgets, ...plan }, null, 2)}\n`,
   );
   log(
     `perf-lane: ${plan.requests.length} operation(s) at ${rate} requests/s for ${duration} ` +

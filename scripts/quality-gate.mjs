@@ -6,9 +6,11 @@
 //   pass_rate       share of executed tests that passed: Playwright JSON report or Allure results
 //   p95_latency     95th percentile of latency. `format: k6-summary` reads the summary of the
 //                   performance lane (`npm run lanes:perf`): every request counts, under a steady
-//                   load. The default `allure-results` reads API case durations from Allure
-//                   start/stop times: per test case, not per request, so a case that sends three
-//                   requests counts once with its whole duration.
+//                   load. Each operation with a budget in the pack's perf.json is judged on its
+//                   own p95 too, and the worst verdict wins. The default `allure-results`
+//                   reads API case durations from Allure start/stop times: per test case, not
+//                   per request, so a case that sends three requests counts once with its whole
+//                   duration.
 //   dast            alerts of a ZAP-style JSON report, counted per risk level
 //   mutation_score  Stryker's mutation.json (`npm run mutation`)
 //
@@ -267,6 +269,67 @@ export function p95FromK6(summary, minSamples = 5) {
   };
 }
 
+/** The plan the performance lane writes next to its summary: `<out>-plan.json` for `<out>.json`. */
+export const planOf = (summaryFile) => summaryFile.replace(/(?:\.json)?$/, '-plan.json');
+
+/**
+ * Each budgeted operation of a run with its p95 and verdict, `{ name, count, p95, verdict,
+ * fail_above_ms, review_above_ms }`. Throws an Error, which stops the gate, for a budget whose
+ * operation the run did not send: it would otherwise read as kept.
+ */
+export function judgeBudgets(budgets, operations) {
+  const sent = new Map(operations.filter((o) => o.count > 0).map((o) => [o.name, o]));
+  const unsent = Object.keys(budgets).filter((name) => !sent.has(name));
+  if (unsent.length > 0) {
+    throw new Error(
+      `the performance lane sent no request to ${unsent.join(', ')}, which has a budget in the ` +
+        "pack's perf.json; run the lane as an actor that reaches it, or remove the budget",
+    );
+  }
+  return Object.entries(budgets).map(([name, budget]) => {
+    const { count, p95 } = sent.get(name);
+    return {
+      name,
+      count,
+      p95: round(p95),
+      verdict: judgeAbove(p95, budget.fail_above_ms, budget.review_above_ms),
+      ...budget,
+    };
+  });
+}
+
+/** `p95FromK6` of a summary file plus its `budgets`, read from the plan next to it. */
+function p95WithBudgets(path, minSamples) {
+  const summary = readJson(path);
+  const measured = p95FromK6(summary, minSamples);
+  if (measured.value === null) return measured;
+  const planFile = planOf(path);
+  if (!existsSync(planFile)) {
+    return {
+      ...measured,
+      detail: `${measured.detail}; no plan next to it, so no budget is judged`,
+    };
+  }
+  const plan = readJson(planFile);
+  if (!isObject(plan) || !isObject(plan.budgets ?? {})) {
+    throw new InputError(`${planFile} is not a plan of the performance lane`);
+  }
+  const budgets = judgeBudgets(plan.budgets ?? {}, k6Latency(summary).operations);
+  if (budgets.length === 0) return measured;
+  const missed = budgets.filter((budget) => budget.verdict !== 'PASS');
+  const listed = missed.map((b) => {
+    const limit = b.verdict === 'FAIL' ? b.fail_above_ms : b.review_above_ms;
+    return `${b.name} p95 ${b.p95} ms is above ${limit} ms (${b.verdict})`;
+  });
+  return {
+    ...measured,
+    budgets,
+    detail:
+      `${measured.detail}; ${budgets.length - missed.length}/${budgets.length} operation ` +
+      `budget(s) kept${listed.length > 0 ? `: ${listed.join(', ')}` : ''}`,
+  };
+}
+
 /** Alert counts per risk of a ZAP-style JSON report: `site` (array or object) with `alerts`. */
 export function dastCounts(report) {
   if (!isObject(report) || !('site' in report)) {
@@ -387,9 +450,13 @@ export const STRATEGIES = {
     threshold: (settings) => pick(settings, ['fail_above_ms', 'review_above_ms', 'min_samples']),
     measure: (path, settings) =>
       (settings.format ?? 'allure-results') === 'k6-summary'
-        ? p95FromK6(readJson(path), settings.min_samples ?? 5)
+        ? p95WithBudgets(path, settings.min_samples ?? 5)
         : p95FromAllure(readAllureResults(path), settings.min_samples ?? 5),
-    judge: (value, settings) => judgeAbove(value, settings.fail_above_ms, settings.review_above_ms),
+    judge: (value, settings, { budgets = [] }) =>
+      worst([
+        judgeAbove(value, settings.fail_above_ms, settings.review_above_ms),
+        ...budgets.map((budget) => budget.verdict),
+      ]),
   },
   dast: {
     check: 'dast',
@@ -411,7 +478,8 @@ export const STRATEGIES = {
 };
 
 /**
- * Run one strategy: `{ check, verdict, value, threshold, detail, source }`, never throws. A measure
+ * Run one strategy: `{ check, verdict, value, threshold, detail, source }`, with `budgets` when the
+ * source has them. Throws only for a budget the run cannot judge (`judgeBudgets`). A measure
  * returns `value: null` only when it has fewer samples than `min_samples`; like a missing source,
  * that is SKIPPED, or FAIL when the check is required.
  */
@@ -426,13 +494,15 @@ export function runCheck(strategy, settings, { cwd = process.cwd(), env = proces
       : { ...base, verdict: 'SKIPPED', detail: `${missing}; ${strategy.sourceHint}` };
   }
   try {
-    const { value, detail } = strategy.measure(resolve(cwd, configured), settings);
+    const measured = strategy.measure(resolve(cwd, configured), settings);
+    const { value, detail, budgets } = measured;
     if (value === null) {
       return settings.required
         ? { ...base, verdict: 'FAIL', detail: `${detail} and the check is required` }
         : { ...base, verdict: 'SKIPPED', detail };
     }
-    return { ...base, value, verdict: strategy.judge(value, settings), detail };
+    const verdict = strategy.judge(value, settings, measured);
+    return { ...base, value, verdict, detail, ...(budgets ? { budgets } : {}) };
   } catch (error) {
     if (!(error instanceof InputError)) throw error;
     return { ...base, verdict: 'FAIL', detail: `invalid input: ${error.message}` };

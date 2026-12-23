@@ -27,7 +27,7 @@ Each fact below has one owner. Other files link to it or name it; they never res
 | Scope levels, defect title format, mapping cases to issues | `docs/references/bug-reporting.md` |
 | Defect classes and severity | `docs/references/defect-rubric.md` |
 | How to complete a contract and choose techniques | `docs/references/contract-analysis.md` |
-| Quality gate thresholds | `qa-config` `quality_gate`; meaning in `docs/quality-gates.md` |
+| Quality gate thresholds | `qa-config` `quality_gate`, and an operation's latency budget in `services/<pack>/perf.json`; meaning in `docs/quality-gates.md` |
 | The `npm audit` level of `release:check` and `audit:new` | `AUDIT_LEVEL` in `scripts/lib/audit.mjs`; meaning in `docs/ci-security.md` |
 | The classes of a failed result and their rules | `scripts/lib/triage.mjs`; meaning in `docs/quality-gates.md` |
 | Auth strategies | `helpers/auth.ts` (`createAuth`); config shape in `schemas/qa-config.schema.json` |

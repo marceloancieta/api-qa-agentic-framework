@@ -46,7 +46,7 @@ Each API under test is a pack in `services/<name>/` (ADR 0007). The core (`helpe
 | `specs/` | Playwright specs |
 | `dast-rules.tsv`, `dast-exclude.txt`, `dast-false-positives.tsv`, `dast-params.json` | optional: the DAST lane's rule policy, the URLs a scan must not call, alerts shown to be false, each with its evidence, and the values ZAP sends for parameters the contract gives no example for |
 | `diff.json` | optional: the differential lane's field models per operation and the differences the pack has reviewed, each with its contract note |
-| `perf.json` | optional: what the performance lane needs beyond the contract (parameter values, operations answered without credentials, operations it must not send) |
+| `perf.json` | optional: what the performance lane needs beyond the contract (parameter values, operations answered without credentials, operations it must not send) and the latency budgets of its operations |
 
 The pack's `README.md` is the map. Its skill (`.claude/skills/<name>-api/SKILL.md`) records what an
 agent must know about this API that the contract does not say.

@@ -17,6 +17,7 @@ import {
   k6Latency,
   mutationScore,
   percentile,
+  planOf,
   renderSummary,
   runCheck,
   STRATEGIES,
@@ -251,7 +252,7 @@ test('p95-latency on a k6 summary judges the p95 of every request and names the 
   assert.equal(
     result.detail,
     '120 requests (per request), max 95.25 ms; slowest operation GET /items/{id} p95 61.5 ms; ' +
-      '2 iteration(s) dropped',
+      '2 iteration(s) dropped; no plan next to it, so no budget is judged',
   );
   assert.equal(k6({ fail_above_ms: 100, review_above_ms: 40 }).verdict, 'REVIEW');
   assert.equal(k6({ fail_above_ms: 42 }).verdict, 'FAIL');
@@ -287,6 +288,67 @@ test('p95-latency on a k6 summary: too few requests FAIL when required, exactly 
     idle(true).detail,
     'only 0 request(s), fewer than min_samples 5 and the check is required',
   );
+});
+
+/** The k6 fixture (GET /items p95 15.75, GET /items/{id} p95 61.5) next to a plan with `budgets`. */
+function budgeted(t, budgets, settings = {}) {
+  const source = join(scratch(t), 'shop.json');
+  writeFileSync(source, readFileSync(join(FIX, 'k6-summary.json')));
+  writeFileSync(planOf(source), JSON.stringify({ pack: 'shop', budgets, requests: [] }));
+  return k6({ source, fail_above_ms: 100, ...settings });
+}
+
+test('p95-latency judges each budgeted operation on its own p95, and the worst verdict wins', (t) => {
+  const kept = budgeted(t, { 'GET /items/{id}': { fail_above_ms: 61.5 } });
+  assert.equal(kept.verdict, 'PASS', 'at the limit is kept');
+  assert.match(kept.detail, /; 1\/1 operation budget\(s\) kept$/);
+
+  const slow = budgeted(t, {
+    'GET /items': { fail_above_ms: 20, review_above_ms: 10 },
+    'GET /items/{id}': { fail_above_ms: 50, review_above_ms: 30 },
+  });
+  assert.equal(slow.verdict, 'FAIL', 'a slow operation no longer hides behind the overall p95');
+  assert.equal(slow.value, 42.46, 'the value stays the overall p95');
+  assert.match(
+    slow.detail,
+    /0\/2 operation budget\(s\) kept: GET \/items p95 15\.75 ms is above 10 ms \(REVIEW\), GET \/items\/\{id\} p95 61\.5 ms is above 50 ms \(FAIL\)$/,
+  );
+  assert.deepEqual(
+    slow.budgets.map((b) => [b.name, b.count, b.p95, b.verdict]),
+    [
+      ['GET /items', 60, 15.75, 'REVIEW'],
+      ['GET /items/{id}', 60, 61.5, 'FAIL'],
+    ],
+  );
+
+  const kind = { 'GET /items': { fail_above_ms: 1000 } };
+  assert.equal(budgeted(t, kind, { fail_above_ms: 42 }).verdict, 'FAIL', 'overall still counts');
+  const few = budgeted(t, kind, { min_samples: 121 });
+  assert.equal(few.verdict, 'SKIPPED', 'too few requests to judge anything');
+});
+
+test('a budget for an operation the lane did not send stops the gate with 2', (t) => {
+  assert.throws(
+    () => budgeted(t, { 'GET /orders': { fail_above_ms: 50 } }),
+    /sent no request to GET \/orders, which has a budget/,
+  );
+  const dir = scratch(t);
+  writeFileSync(join(dir, 'shop.json'), readFileSync(join(FIX, 'k6-summary.json')));
+  writeFileSync(
+    join(dir, 'shop-plan.json'),
+    JSON.stringify({ budgets: { 'GET /orders': { fail_above_ms: 50 } } }),
+  );
+  const config = JSON.parse(readFileSync(EXAMPLE, 'utf8'));
+  config.quality_gate = {
+    p95_latency: { format: 'k6-summary', source: 'shop.json', fail_above_ms: 100 },
+  };
+  writeFileSync(join(dir, 'config.json'), JSON.stringify(config));
+  const run = spawnSync(process.execPath, [SCRIPT, '--config', 'config.json', '--out', 'o.json'], {
+    cwd: dir,
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 2, run.stdout + run.stderr);
+  assert.match(run.stderr, /GET \/orders/);
 });
 
 test('k6Latency reads the overall and per-operation figures, slowest p95 first', () => {
