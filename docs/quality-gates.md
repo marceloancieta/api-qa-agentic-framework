@@ -258,6 +258,38 @@ Stryker changes the files it copies, so a suite that reads the repository's git 
 can pass in the gates and fail there (GATE-39). The `mutation (dry run)` job of `ci.yml` runs it
 on every pull request, so such a break shows before someone needs a mutation score.
 
+## Triage of a run
+
+`npm run triage` (`scripts/triage.mjs`, TM-11) says why each failure of the latest run in
+`allure-results/` failed, so nobody starts from a guess. It reads the results of the packs' specs and
+preflights, whichever test-management provider is configured, and sends no request. The first rule
+that applies gives the class:
+
+| Class | The result shows |
+|---|---|
+| `resolved` | a known gap that passed: an expected failure with a linked issue and no error |
+| `configuration` | a missing variable, or a pack, environment or actor that qa-config does not define |
+| `environment` | a request without an answer (refused, reset, timed out, DNS, TLS), or an answer 502, 503 or 504 |
+| `contract-drift` | a body that does not match its schema or its error envelope, with the status the case expected |
+| `test-error` | a failure in a hook or a fixture, or data in the wrong state for the case |
+| `defect-candidate` | a status the case did not expect |
+| `unknown` | anything else: a wrong value, an exception in the spec, a case that hung |
+
+It writes `reports/triage/<run>.json` and `<run>.md`, named after the run id (`started-<time>` when
+no result carries one, as when a preflight stopped every case), and counts the cases that never ran.
+`--service <pack>` keeps one pack, `--results <dir>` and `--out <dir>` change the folders. Exit 0
+whatever failed, 2 when there is no run to read: it judges nothing, the suite and the quality gate do.
+
+The classes are **advisory**, and three limits are worth knowing. A service that crashes under a
+request looks like `environment`. A wrong value in a right answer is `unknown`, because no rule can
+tell a defect from a wrong expectation. A known gap that still fails is a passing result, so it is
+not listed, even when it fails for a new reason; `npm run lanes:known-gap` checks those. `qa-run`
+runs it before the artifact scan, which reads its report too, and `qa-report-bug` starts from it.
+
+The rules match the messages of the framework's helpers and the names of the evidence attachments.
+`scripts/__tests__/triage.test.mjs` runs a suite that fails in each of these ways, so a change in
+those messages, in Playwright or in the Allure reporter fails the gates.
+
 ## Credentials in what a run publishes
 
 The evidence of every exchange is redacted (L-42), and Playwright traces are not. `npm run

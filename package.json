@@ -57,6 +57,7 @@
     "lint:self-test": "node scripts/lint-harness.mjs --self-test && node scripts/lint-suite.mjs --self-test && node scripts/lint-docs.mjs --self-test && node scripts/lint-layers.mjs --self-test",
     "lint:qa": "npm run lint:harness && npm run lint:suite && npm run lint:docs && npm run lint:layers && npm run lint:self-test",
     "coverage:status": "node scripts/coverage-status.mjs",
+    "triage": "node scripts/triage.mjs",
     "traceability": "node scripts/traceability.mjs",
     "traceability:write": "node scripts/traceability.mjs --write",
     "lanes:known-gap": "node scripts/known-gap-lane.mjs",

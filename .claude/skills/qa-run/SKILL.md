@@ -19,7 +19,7 @@ description: >-
    pack), or named cases (`--grep TC-PET-0[1-3]`). If the selection matches no test (`--list` shows
    none), say so and stop; never widen it on your own. `@destructive` cases are left out of every
    run by the Playwright config; run them only with `npm run lanes:destructive`, last, which follows
-   each with its pack's recovery (L-59) and adds its results to the run before it, so step 5 reports
+   each with its pack's recovery (L-59) and adds its results to the run before it, so step 7 reports
    both. `@quarantine` cases are left out of every run too, lanes included; only
    `npm run lanes:flake` runs them, so report them as quarantined, never as missing. The tool lanes of [quality gates](../../../docs/quality-gates.md#lanes) run outside
    Playwright, each with `-- --service <pack> [--actor <name>]`: `npm run lanes:dast`,
@@ -35,22 +35,27 @@ description: >-
 4. **Run**: `npx playwright test <selection>`, never with `--reporter` (L-23). Each selected pack's
    `preflight-<pack>` project checks its configuration and host first. Note the printed `QA_SEED`
    and run id.
-5. **Scan what the run left**: `npm run scan:artifacts`. It looks for the values of the selected
+5. **Triage the failures**, if any: `npm run triage`. It gives each failure of the run a class
+   (configuration, environment, contract drift, test error, defect candidate, a known gap that
+   passed, unknown) and writes it to `reports/triage/`. The classes are advisory
+   ([triage of a run](../../../docs/quality-gates.md#triage-of-a-run)): use them to order the
+   summary, never to call a failure a defect.
+6. **Scan what the run left**: `npm run scan:artifacts`. It looks for the values of the selected
    environment's credentials and for credential-shaped text in `allure-results/`,
    `playwright-report/` (traces included) and `reports/`, and names the variable or the format,
    never the value. A finding stops the phase: do not report the run or share its files; tell the
    user which file holds what, and propose the fix as a change of its own, outside this run (a
    redaction gap is a defect of the framework; a token the contract publishes as an example goes
    in the pack's `artifact-scan-ignore.tsv`, with its reason) ([credentials in what a run publishes](../../../docs/quality-gates.md#credentials-in-what-a-run-publishes)).
-6. **Report to the tool**: `npm run tm:report -- --service <pack>`. It reuses the run id, lists the
+7. **Report to the tool**: `npm run tm:report -- --service <pack>`. It reuses the run id, lists the
    results it could not attribute, and closes the run even if reporting fails.
-7. **Summarize** in the user's language:
-   - per case: passed, failed (with the assertion), failed as an armed known gap, or skipped with its
+8. **Summarize** in the user's language:
+   - per case: passed, failed (with the assertion and its triage class), failed as an armed known gap, or skipped with its
      reason;
    - the run link from `reports/tm/report-<provider>.json`, and the seed;
    - definitions in the tool with no matching spec, and specs with no definition;
    - data the run created and did not remove.
-8. **Follow-ups** are proposals, not actions: a design change (`qa-design`), a defect
+9. **Follow-ups** are proposals, not actions: a design change (`qa-design`), a defect
    (`qa-report-bug`), a flaky case (`npm run lanes:flake`), or a known gap that started passing
    (check whether its issue is fixed before removing the arm, L-14). If `qa-publish` handed this
    run off for a results-first tool (Allure TestOps, an Allure report), return to `qa-publish`

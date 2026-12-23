@@ -18,6 +18,13 @@ the issue.
 
 ## Triage: five questions, in order
 
+When the finding comes from a run, read its triage first (`npm run triage`, which writes
+`reports/triage/<run>.md` from the results still in `allure-results/`). It says where to start: a
+`defect-candidate` goes through every question below; `contract-drift` asks first which side is
+wrong; `configuration`, `environment` and `test-error` are settled outside the tracker unless the
+evidence says otherwise. A class is a rule's answer, not a verdict: it never replaces a question,
+and nothing is filed from it alone ([triage of a run](../../../docs/quality-gates.md#triage-of-a-run)).
+
 1. **Test error or real defect?** Check the request against the contract, the data the case used,
    the expected result, and leftovers from earlier runs. A red test is not yet a defect.
 2. **Confirmed?** Reproduced against the test environment, with the redacted exchange as evidence,
