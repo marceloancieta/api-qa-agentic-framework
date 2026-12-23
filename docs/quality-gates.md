@@ -249,3 +249,10 @@ holds the scope and explains how to narrow a run to one file (`--mutate <file>`,
 runner, so every mutant reruns the suites as a whole: the run is slow, it is not part of
 `npm run gates`, and it is meant before a release or after changing a library. Its JSON report is
 the source of the `mutation_score` check above.
+
+`npm run mutation:dry-run` runs only Stryker's initial test run: the suites once, in its sandbox
+copy of the repository, without mutants, in a few minutes. Every suite has to pass there, or no
+mutant is tested. A sandbox is not a checkout: it lives under `reports/`, which git ignores, and
+Stryker changes the files it copies, so a suite that reads the repository's git or its own files
+can pass in the gates and fail there (GATE-39). The `mutation (dry run)` job of `ci.yml` runs it
+on every pull request, so such a break shows before someone needs a mutation score.

@@ -101,6 +101,33 @@ jobs:
           npm run test:hooks
           npm run test:scripts
 
+  # Stryker's initial test run: the suites once, in its sandbox copy of the repository. A suite that
+  # passes in the gates can fail there, and then no mutant is tested (GATE-39). The full mutation
+  # run stays on demand (docs/quality-gates.md#mutation-testing).
+  mutation-dry-run:
+    name: mutation (dry run)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The full history, as `gates` and `node-current` check out for the same suites.
+          fetch-depth: 0
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Stryker dry run
+        run: npm run mutation:dry-run
+
   e2e:
     name: e2e (petstore)
     needs: gates

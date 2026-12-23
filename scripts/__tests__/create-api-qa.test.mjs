@@ -32,13 +32,13 @@ after(() => {
   for (const dir of temporary) rmSync(dir, { recursive: true, force: true });
 });
 
-const git = (...args) =>
-  spawnSync('git', args, {
-    cwd: REPO_ROOT,
-    env: gitEnv(),
-    encoding: 'buffer',
-    maxBuffer: 256 << 20,
-  }).stdout;
+const gitIn = (cwd, ...args) =>
+  spawnSync('git', args, { cwd, env: gitEnv(), encoding: 'buffer', maxBuffer: 256 << 20 }).stdout;
+// The top level of the repository REPO_ROOT belongs to: REPO_ROOT itself in a checkout, the
+// repository around it in Stryker's sandbox, a folder git ignores, where `git archive` would
+// archive nothing (GATE-39).
+const TOP_LEVEL = gitIn(REPO_ROOT, 'rev-parse', '--show-toplevel').toString('utf8').trim();
+const git = (...args) => gitIn(TOP_LEVEL, ...args);
 const HEAD = git('rev-parse', 'HEAD').toString('utf8').trim();
 const ROOT = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'));
 const IN_FRAMEWORK = ROOT.name === 'api-qa-agentic-framework';
