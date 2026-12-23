@@ -68,6 +68,7 @@
     "lanes:diff": "node scripts/diff-lane.mjs",
     "quality:gate": "node scripts/quality-gate.mjs --summary reports/quality-gate.md",
     "mutation": "stryker run",
+    "mutation:dry-run": "stryker run --dryRunOnly",
     "tm:manifest": "node scripts/tm/manifest.mjs",
     "tm:publish": "node scripts/tm/run.mjs publish",
     "tm:report": "node scripts/tm/run.mjs report",

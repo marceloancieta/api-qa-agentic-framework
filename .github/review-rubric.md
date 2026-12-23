@@ -21,6 +21,8 @@ A comment that restates one of these is noise; when one fails, CI already says s
   `scripts/lint-layers.mjs` (the core importing a pack, a spec sending a request without a client).
 - **The script and hook suites on the current Node release**: the `node-current` job of
   `.github/workflows/ci.yml`, reported as `scripts (node current)`, not required.
+- **Stryker's initial test run**: the `mutation-dry-run` job of `.github/workflows/ci.yml`,
+  reported as `mutation (dry run)`, not required. The mutation score itself is not checked in CI.
 - **The pull-request title**: the `title` job of `.github/workflows/ci.yml` runs
   `scripts/commit-title.mjs` on every pull request's title.
 - **The end-to-end jobs** of `.github/workflows/ci.yml`: each pack's suite, the Petstore's

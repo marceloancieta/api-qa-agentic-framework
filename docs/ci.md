@@ -12,7 +12,7 @@ and `drift.yml` runs also exist as Jenkins pipelines ([Jenkins](#jenkins)).
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `.github/workflows/ci.yml` | `pull_request`, `push` to `main` | `title` (pull requests only), `gates` and `scripts (node current)`, then `e2e (petstore)`, `e2e (vampi)` and `e2e (keycloak)` after `gates` |
+| `.github/workflows/ci.yml` | `pull_request`, `push` to `main` | `title` (pull requests only), `gates`, `scripts (node current)` and `mutation (dry run)`, then `e2e (petstore)`, `e2e (vampi)` and `e2e (keycloak)` after `gates` |
 | `.github/workflows/drift.yml` | daily `schedule`, `workflow_dispatch` | `drift (petstore)`, `drift (vampi)`, `drift (keycloak)` |
 | `.github/workflows/dast.yml` | weekly `schedule`, `workflow_dispatch`, `pull_request` | `dast (vampi secure)`, `dast (vampi vulnerable)`, `dast (petstore)`, `dast (keycloak)` |
 | `.github/workflows/perf.yml` | weekly `schedule`, `workflow_dispatch`, pull requests that touch its `paths` | `perf (petstore)`, `perf (vampi)`, `perf (keycloak)` |
@@ -117,6 +117,14 @@ here before a contributor on that release meets it in the pre-push hook. Node 26
 reporter that a child `node --test` writes to a pipe from TAP to the spec format, and a suite that
 read TAP failed only there (GATE-34). It is not a required check: a new Node release can turn it red
 on a day nothing in the repository changed, and that should not block every pull request.
+
+### `mutation-dry-run`
+
+Reported as `mutation (dry run)`. Node from `.nvmrc`, `npm ci`, `npm run mutation:dry-run`: Stryker's
+initial test run, the script and hook suites once in its sandbox copy of the repository, without
+mutants. A suite that passes in the gates can fail there, and then `npm run mutation` tests no mutant
+([mutation testing](quality-gates.md#mutation-testing)); this job shows such a break on the pull
+request that causes it (GATE-39). The full mutation run stays on demand. It is not a required check.
 
 ### `e2e`
 
@@ -312,7 +320,7 @@ The job uploads `reports/diff/` as `diff-petstore-<attempt>`.
 
 The branch ruleset, `.github/rulesets/main.json`, lists the checks a pull request needs before it
 merges: `title`, `gates`, `e2e (petstore)`, `e2e (vampi)` and the jobs of `dast.yml` but
-`dast (keycloak)` (CI-11). The `scripts (node current)`, `e2e (keycloak)`, `dast (keycloak)`, `perf.yml`, `diff.yml` and
+`dast (keycloak)` (CI-11). The `scripts (node current)`, `mutation (dry run)`, `e2e (keycloak)`, `dast (keycloak)`, `perf.yml`, `diff.yml` and
 `audit.yml` jobs are not required; `perf.yml` and `diff.yml` run on the pull requests that touch
 their `paths` and every week, and `audit.yml` only on the pull requests that touch its `paths`
 ([CI security](ci-security.md)).
