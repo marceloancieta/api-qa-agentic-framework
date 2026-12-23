@@ -109,10 +109,10 @@
   },
   "overrides": {
     "@allurereport/web-commons": {
-      "dompurify": "3.4.17"
+      "dompurify": "3.5.1"
     },
-    "glob": "14.0.4",
-    "minimatch": "11.0.5",
+    "glob": "14.0.8",
+    "minimatch": "11.0.11",
     "typed-rest-client": {
       "qs": "6.16.1"
     }

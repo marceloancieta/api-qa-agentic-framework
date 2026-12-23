@@ -54,13 +54,15 @@ the comments in step.
   happens (CI-19, GATE-32). `audit.yml` runs it. It is not a required check: its path filter means
   it does not report on every pull request, and a required check that never reports blocks them.
 - **Overrides.** The `overrides` of `package.json` hold a package at a patched release when the
-  one that brings it in asks for a vulnerable one. `@allurereport/web-commons` 3.21.0 pins
-  `dompurify` 3.4.16, so an update of `allure` took the lockfile back to it (CI-19): delete that
-  override when an `allure` release that asks for `dompurify` 3.4.17 or later passes the cooldown.
+  one that brings it in asks for a vulnerable one. An override takes the newest patched release
+  that has passed the cooldown, and later advisories move it forward (CI-22). `@allurereport/web-commons`
+  3.21.0 pins `dompurify` 3.4.16, so an update of `allure` took the lockfile back to it (CI-19). The
+  override holds 3.5.1, because releases before 3.5.0 have advisories; delete it when an `allure`
+  release that asks for `dompurify` 3.5.0 or later passes the cooldown.
   `minimatch` before 11.0.1 has a denial-of-service advisory (GHSA-g3hv-75wg-m249) that 10.x does
   not patch, while `eslint`, `typescript-eslint` and Stryker ask for 10.x, and the `glob` 13 that
-  `allure` asks for cannot work with 11. So `minimatch` is held at 11.0.5 and `glob` at 14.0.4
-  (CI-21). The lint, mutation and Allure report runs gave the same results with them. Delete each
+  `allure` asks for cannot work with 11. So `minimatch` is held at 11 and `glob` at 14
+  (CI-21), today at 11.0.11 and 14.0.8, past the advisories of their earlier patch releases (CI-22). The lint, mutation and Allure report runs gave the same results with them. Delete each
   override when the packages that bring it in ask for that major release themselves.
 - **Not covered.** The gitleaks version and checksum in `.github/workflows/secret-scan.yml` are
   plain values that Dependabot does not read; update them by hand (below).
