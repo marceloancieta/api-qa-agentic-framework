@@ -343,6 +343,28 @@
               "$ref": "#/$defs/gateRequired"
             }
           }
+        },
+        "fault_detection": {
+          "description": "Share in percent of the faults declared in services/<pack>/faults.json that the suite detects, from the report of the fault-detection lane (npm run lanes:faults). A failure no fault explains makes the check REVIEW at least.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["source", "fail_below_pct"],
+          "properties": {
+            "source": {
+              "description": "The lane's report, reports/faults/<pack>.json.",
+              "type": "string",
+              "minLength": 1
+            },
+            "fail_below_pct": {
+              "$ref": "#/$defs/percent"
+            },
+            "review_below_pct": {
+              "$ref": "#/$defs/percent"
+            },
+            "required": {
+              "$ref": "#/$defs/gateRequired"
+            }
+          }
         }
       }
     }

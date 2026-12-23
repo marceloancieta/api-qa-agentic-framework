@@ -96,5 +96,7 @@ A case confirms a book it added with a follow-up read, `GET /books/v1/{book_titl
 Both lanes log in without Playwright, so run `npm run vampi:users` before them. The DAST lane's
 rule, exclusion and false-positive files, why the vulnerable mode is scanned with
 `--actor anonymous` (VN-15), and how the token lifetime caps the performance lane's `--duration` are
-in `services/vampi/README.md` (sections DAST and Performance). CI checks that the authorization
-matrix still detects the vulnerable mode's flaw with `services/vampi/check-bola-detection.mjs`.
+in `services/vampi/README.md` (sections DAST and Performance). The fault-detection lane
+(`npm run lanes:faults -- --service vampi`, also in CI) checks that the suite still detects the
+vulnerable mode's flaw; it registers its users itself. A new case that fails on that mode by design
+is added to `services/vampi/faults.json`.

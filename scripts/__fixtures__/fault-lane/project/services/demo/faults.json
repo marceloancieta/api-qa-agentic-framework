@@ -1,0 +1,9 @@
+{
+  "faulty": "faulty",
+  "sound": "sound",
+  "faults": [
+    { "id": "seen", "fault": "a case sees it", "cases": ["TC-DEMO-01"] },
+    { "id": "unseen", "fault": "no case sees it", "cases": ["TC-DEMO-02"] },
+    { "id": "always-red", "fault": "its case fails everywhere", "cases": ["TC-DEMO-03"] }
+  ]
+}

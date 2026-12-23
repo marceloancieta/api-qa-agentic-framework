@@ -151,7 +151,8 @@ performance reports together; the other lanes fail on their own. Both are descri
 | `npm run lanes:dast -- --service <pack> [--actor <name>]` | An OWASP ZAP API scan of the pack, with the pack's rules, into `reports/dast/<pack>.json`. |
 | `npm run lanes:perf -- --service <pack> [--actor <name>]` | A k6 performance smoke of the pack's `GET` operations at a steady rate, into `reports/perf/<pack>.json`. |
 | `npm run lanes:diff -- --service <pack> --reference <env>` | The same read-only requests to two deployments of the pack, every difference in answers and contract reported, into `reports/diff/<pack>.json`. |
-| `npm run quality:gate` | PASS, REVIEW or FAIL per check in qa-config `quality_gate`: pass rate, p95 latency, DAST alerts, mutation score. |
+| `npm run lanes:faults -- --service <pack>` | The pack's suite on a faulty and a sound version of the same API, to prove it detects the faults the pack declares, into `reports/faults/<pack>.json`. |
+| `npm run quality:gate` | PASS, REVIEW or FAIL per check in qa-config `quality_gate`: pass rate, p95 latency, DAST alerts, mutation score, faults detected. |
 
 The lanes send the credential of the pack's default actor; `--actor` names another, or `anonymous`
 for none. The lanes log in without Playwright, so against a fresh VAmPI run `npm run vampi:users`

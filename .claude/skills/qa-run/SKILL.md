@@ -24,7 +24,10 @@ description: >-
    `npm run lanes:flake` runs them, so report them as quarantined, never as missing. The tool lanes of [quality gates](../../../docs/quality-gates.md#lanes) run outside
    Playwright, each with `-- --service <pack> [--actor <name>]`: `npm run lanes:dast`,
    `npm run lanes:perf` and `npm run lanes:diff` (which also needs `--reference <env>`); then
-   `npm run quality:gate` judges the DAST and performance reports.
+   `npm run quality:gate` judges the DAST and performance reports. `npm run lanes:faults -- --service
+   <pack>` runs the pack on the faulty and the sound environment its `faults.json` names, whatever
+   `QA_ENV` says, and replaces the results of the run before it: run it before the suite, never
+   between a run and its report.
 2. **Check the environment**: `QA_ENV`, and the pack's entry in it: `base_url`, `allow_writes` and
    the variables its `auth` and `actors` name (`.claude/rules/service-packs.md`; a `login` pack's
    lanes need its users registered first, see the pack skill), and reachability

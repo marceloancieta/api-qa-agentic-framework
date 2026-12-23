@@ -26,8 +26,8 @@ A comment that restates one of these is noise; when one fails, CI already says s
 - **The pull-request title**: the `title` job of `.github/workflows/ci.yml` runs
   `scripts/commit-title.mjs` on every pull request's title.
 - **The end-to-end jobs** of `.github/workflows/ci.yml`: each pack's suite, the Petstore's
-  destructive lane and the quality gate, the check that the VAmPI authorization matrix detects
-  the vulnerable mode, and `npm run scan:artifacts` on what each job reports and uploads (a
+  destructive lane and the quality gate, the fault-detection lane, which checks that the VAmPI
+  suite detects the vulnerable mode's flaw, and `npm run scan:artifacts` on what each job reports and uploads (a
   credential in the results, traces or reports fails the job and skips the upload); and the DAST, performance and differential workflows (`dast.yml`,
   `perf.yml`, `diff.yml`) on pull requests that touch them.
 - **`.github/workflows/codeql.yml`**: CodeQL `security-extended` queries on the JavaScript and

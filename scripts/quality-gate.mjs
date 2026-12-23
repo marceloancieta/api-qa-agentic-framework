@@ -14,6 +14,8 @@
 //                   duration.
 //   dast            alerts of a ZAP-style JSON report, counted per risk level
 //   mutation_score  Stryker's mutation.json (`npm run mutation`)
+//   fault_detection share of a pack's declared faults its suite detects, from the report of the
+//                   fault-detection lane (`npm run lanes:faults`)
 //
 // Verdicts. A check is PASS, REVIEW (worth a human look; the build stays green and the artifact is
 // published) or FAIL. A configured check whose source does not exist is SKIPPED with the reason
@@ -467,6 +469,39 @@ export function mutationScore(report) {
   };
 }
 
+const FAULT_VERDICTS = ['detected', 'missed', 'unproven'];
+
+/**
+ * Share (percent) of the declared faults that the fault-detection lane's report says were detected.
+ * An unproven fault counts as not detected. `unexplained` counts the failed cases no fault names.
+ */
+export function faultDetection(report) {
+  if (!isObject(report) || !Array.isArray(report.faults)) {
+    throw new InputError('not a report of the fault-detection lane (no "faults" array)');
+  }
+  for (const key of ['unexpected', 'broken']) {
+    if (!Array.isArray(report[key])) throw new InputError(`the report has no "${key}" array`);
+  }
+  if (report.faults.length === 0) throw new InputError('the report has no fault to judge');
+  const odd = report.faults.findIndex((fault) => !FAULT_VERDICTS.includes(fault?.verdict));
+  if (odd !== -1) throw new InputError(`faults[${odd}] has no known verdict`);
+  const ids = (verdict) => report.faults.filter((f) => f.verdict === verdict).map((f) => f.id);
+  const detected = ids('detected').length;
+  const total = report.faults.length;
+  const named = ['missed', 'unproven']
+    .filter((verdict) => ids(verdict).length > 0)
+    .map((verdict) => `; ${verdict}: ${ids(verdict).join(', ')}`);
+  const { unexpected, broken } = report;
+  return {
+    value: round((detected / total) * 100),
+    unexplained: unexpected.length + broken.length,
+    detail:
+      `${detected}/${total} fault(s) detected${named.join('')}` +
+      `; ${unexpected.length} unexpected failure(s) on the faulty version, ` +
+      `${broken.length} on the sound one`,
+  };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Judges.
 
@@ -554,6 +589,19 @@ export const STRATEGIES = {
     measure: (path) => mutationScore(readJson(path)),
     judge: (value, settings) =>
       judgeBelow(value, settings.fail_below_pct, settings.review_below_pct),
+  },
+  fault_detection: {
+    check: 'fault-detection',
+    source: (settings) => settings.source,
+    sourceHint: 'run `npm run lanes:faults` first, or remove quality_gate.fault_detection',
+    threshold: (settings) => pick(settings, ['fail_below_pct', 'review_below_pct']),
+    measure: (path) => faultDetection(readJson(path)),
+    // A failure that no fault explains is worth a look even when every fault was detected.
+    judge: (value, settings, { unexplained }) =>
+      worst([
+        judgeBelow(value, settings.fail_below_pct, settings.review_below_pct),
+        unexplained > 0 ? 'REVIEW' : 'PASS',
+      ]),
   },
 };
 
@@ -687,7 +735,7 @@ function main() {
   const { path, gate } = loadConfig(values.config);
   const result = { config: path, ...evaluate(gate) };
   for (const c of result.checks) {
-    console.log(`quality-gate: ${c.check.padEnd(14)} ${c.verdict.padEnd(7)} ${c.detail}`);
+    console.log(`quality-gate: ${c.check.padEnd(15)} ${c.verdict.padEnd(7)} ${c.detail}`);
   }
   if (result.checks.length === 0) console.log(`quality-gate: no check configured in ${path}`);
   writeFile(values.out, `${JSON.stringify(result, null, 2)}\n`);

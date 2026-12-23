@@ -301,6 +301,9 @@ instead of copying their facts.
   status all read `services/*/`.
 - **CI.** [Continuous integration](../ci.md#adapting-to-a-new-pack-or-environment) lists what to
   change for another pack or a deployed environment.
+- **Fault detection.** When you can run a version of the API with known faults, give it an environment
+  of its own and name the pair and the cases that detect each fault in `faults.json`
+  ([the lane](../quality-gates.md#fault-detection-lane)).
 - **Optional lanes.** The DAST scan reads the pack's `dast-rules.tsv`, `dast-exclude.txt`,
   `dast-false-positives.tsv` and `dast-params.json`, the performance smoke its `perf.json`, and the
   differential lane its `diff.json` and the plan of `perf.json`; all work without them ([quality

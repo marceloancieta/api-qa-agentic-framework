@@ -34,7 +34,7 @@ The same layers as the Petstore pack ([its layout](../petstore/README.md#layout)
 | `docs/` | `contract-notes.md` and the feature contract in `features/`. |
 | `create-db.mjs` | Creates the tables of both containers after `vampi:up`, retrying a colliding seed (VN-14). |
 | `register-users.mjs` | `npm run vampi:users`: registers the `login` users for the lanes. |
-| `check-bola-detection.mjs` | CI check that the vulnerable mode fails exactly TC-BOOK-02. |
+| `faults.json` | The faults of the vulnerable mode and the cases that must detect them (see Fault detection below). |
 | `dast-rules.tsv`, `dast-exclude.txt`, `dast-false-positives.tsv` | The DAST lane's rule policy, excluded URLs and known false positives (see DAST below). |
 | `perf.json` | The performance lane's exclusions (see Performance below). |
 
@@ -60,9 +60,8 @@ VAmPI runs in two modes from one pinned image (`docker-compose.yml`), each on lo
 `VAMPI_SECURE_PORT` and `VAMPI_VULNERABLE_PORT` move the host ports (`create-db.mjs` follows them);
 point `QA_VAMPI_BASE_URL` and `QA_VAMPI_SPEC_URL` at the moved port of the environment you run.
 
-CI runs both modes in the `e2e-vampi` job ([CI](../../docs/ci.md#e2e-vampi)): the vulnerable mode
-must fail exactly TC-BOOK-02 ([`check-bola-detection.mjs`](check-bola-detection.mjs)), then the
-pack runs on the secure mode. Jenkins runs the secure mode after the Petstore.
+CI runs both modes in the `e2e-vampi` job ([CI](../../docs/ci.md#e2e-vampi)): the
+fault-detection lane on both, then the pack on the secure mode. Jenkins runs the secure mode after the Petstore.
 
 ## Authentication and actors
 
@@ -74,6 +73,15 @@ built-in `anonymous`. The specs and both lanes use them.
 Both lanes log in without Playwright, so the users must exist first: `npm run vampi:users`
 registers the users of the active environment's `login` credentials (the pack fixtures do the same
 before a Playwright run).
+
+## Fault detection
+
+`npm run lanes:faults -- --service vampi` runs the pack on both modes
+([the lane](../../docs/quality-gates.md#fault-detection-lane)). [`faults.json`](faults.json) names
+the vulnerable mode as the faulty version, the secure mode as the sound one, and the cases that must
+tell them apart: today TC-BOOK-02, for the object-level authorization flaw (VN-09). The other flaws
+of the vulnerable mode that the contract notes record have no designed case yet; a case that detects
+one is added to `faults.json` with it, or the lane reports it as unexpected.
 
 ## DAST
 
