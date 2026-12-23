@@ -29,15 +29,7 @@
 //
 // Exit codes: 0 nothing found, 1 findings (or an inexact self-test), 2 a usage or configuration error.
 
-import {
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -61,11 +53,11 @@ export const TOOL = 'scan-artifacts';
 export const FIXTURES = join(import.meta.dirname, '__fixtures__', 'scan-artifacts');
 
 function filesUnder(dir) {
-  return readdirSync(dir)
-    .sort()
-    .flatMap((name) => {
-      const path = join(dir, name);
-      return statSync(path).isDirectory() ? filesUnder(path) : [path];
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .flatMap((entry) => {
+      const path = join(dir, entry.name);
+      return entry.isDirectory() ? filesUnder(path) : [path];
     });
 }
 
@@ -116,9 +108,10 @@ function expand(text, env) {
 /** Write the fixture folder `from` into `to`, expanded, with `.zip.d` and `.html.d` folders packed. */
 function materialize(from, to, env) {
   mkdirSync(to, { recursive: true });
-  for (const name of readdirSync(from)) {
+  for (const entry of readdirSync(from, { withFileTypes: true })) {
+    const { name } = entry;
     const path = join(from, name);
-    if (!statSync(path).isDirectory()) {
+    if (!entry.isDirectory()) {
       writeFileSync(join(to, name), expand(readFileSync(path, 'utf8'), env));
       continue;
     }

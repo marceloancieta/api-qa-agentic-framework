@@ -5,7 +5,7 @@
 // imports nothing that reads `import.meta`, which the Playwright test runner does not load.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { credentialMatches } from '../../.claude/hooks/lib/secrets.mjs';
 import { base64, variablesOf } from './auth-tokens.mjs';
@@ -174,11 +174,11 @@ function scanArchive(buffer, file, search, state) {
 }
 
 function filesUnder(dir) {
-  return readdirSync(dir)
-    .sort()
-    .flatMap((name) => {
-      const path = join(dir, name);
-      return statSync(path).isDirectory() ? filesUnder(path) : [path];
+  return readdirSync(dir, { withFileTypes: true })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .flatMap((entry) => {
+      const path = join(dir, entry.name);
+      return entry.isDirectory() ? filesUnder(path) : [path];
     });
 }
 
