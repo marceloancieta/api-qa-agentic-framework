@@ -52,3 +52,23 @@ export function lastAttempts(results, keyOf) {
   }
   return { byKey, unkeyed };
 }
+
+/**
+ * The spec file a result came from, with forward slashes: allure-playwright starts `fullName` with
+ * its path relative to the Playwright config.
+ */
+export const specOf = (result) =>
+  String(result.fullName ?? '')
+    .split(' ')[0]
+    .replace(/\\/g, '/');
+
+/** The value of the first label `name` of a result, or null. */
+export const labelOf = (result, name) =>
+  (result.labels ?? []).find((label) => label.name === name)?.value ?? null;
+
+/** The keys of the issues a result links to (`knownGap` adds them). */
+export const issueKeys = (result) =>
+  (result.links ?? []).filter((link) => link.type === 'issue').map((link) => link.name ?? link.url);
+
+/** The shape of a case identity, `<service>-<version>-<TC id>`. */
+export const IDENTITY = /^[a-z][a-z0-9-]*-[a-z0-9][a-z0-9.-]*-TC-[A-Z][A-Z0-9]*-\d+$/;

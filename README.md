@@ -277,6 +277,9 @@ None of these is needed for a green run. Turn on what your project uses.
   passes, so a fresh clone loses nothing by ignoring it. The pre-commit and commit-msg hooks run the
   same scan on staged changes and on the message, `npm run scan:denylist:history` scans the whole
   history, and `npm run gates` runs only the scanner's self-test.
+- **Triage of a run.** `npm run triage` gives each failure of the latest run a class, from a missing
+  variable to a defect candidate, by fixed rules over its results
+  ([triage of a run](docs/quality-gates.md#triage-of-a-run)).
 - **Artifact scan.** `npm run scan:artifacts` looks for the values of the active environment's
   credentials and for credential-shaped text in what a run leaves: results, reports and Playwright
   traces. The e2e jobs run it before uploading, and do not upload with a finding

@@ -23,14 +23,17 @@ import { parseCli, readService, REPO_ROOT, servicePacks } from '../lib/cli.mjs';
 import { loadCorpus } from '../lib/corpus.mjs';
 import { createLogger } from '../lib/log.mjs';
 import { loadRegistries } from '../lib/registry.mjs';
-import { groupRuns, lastAttempts, readResultFiles } from '../lib/results.mjs';
+import {
+  groupRuns,
+  IDENTITY,
+  issueKeys,
+  labelOf,
+  lastAttempts,
+  readResultFiles,
+  specOf,
+} from '../lib/results.mjs';
 
 export const MANIFEST_VERSION = 1;
-const IDENTITY = /^[a-z][a-z0-9-]*-[a-z0-9][a-z0-9.-]*-TC-[A-Z][A-Z0-9]*-\d+$/;
-
-const issueKeys = (result) =>
-  (result.links ?? []).filter((link) => link.type === 'issue').map((link) => link.name ?? link.url);
-const label = (result, name) => (result.labels ?? []).find((l) => l.name === name)?.value ?? null;
 
 /** Designed and automated cases of the given packs, keyed by identity. */
 export function collectCases(root, packs) {
@@ -94,13 +97,6 @@ export function collectCases(root, packs) {
   return cases;
 }
 
-/** Results of the latest run attributed to cases, and everything that could not be, with reasons. */
-// The spec file a result came from: allure-playwright starts `fullName` with its relative path.
-const specOf = (result) =>
-  String(result.fullName ?? '')
-    .split(' ')[0]
-    .replace(/\\/g, '/');
-
 /**
  * Results of the latest run of the selected packs' specs, attributed to cases, and everything that
  * could not be, with reasons. Results from elsewhere (the core's unit tests) are not test-management
@@ -140,13 +136,13 @@ export function collectResults(resultsDir, cases, packs) {
       durationMs: result.start && result.stop ? result.stop - result.start : null,
       attempts,
       issues: issueKeys(result),
-      run: label(result, 'run'),
+      run: labelOf(result, 'run'),
       file: result.file,
     });
   }
   results.sort((a, b) => a.identity.localeCompare(b.identity));
   excluded.sort((a, b) => a.name.localeCompare(b.name) || a.file.localeCompare(b.file));
-  const recordedRuns = [...new Set(run.map((r) => label(r, 'run')).filter(Boolean))].sort();
+  const recordedRuns = [...new Set(run.map((r) => labelOf(r, 'run')).filter(Boolean))].sort();
   return {
     runSize: run.length,
     outside: all.length - inPacks.length,
