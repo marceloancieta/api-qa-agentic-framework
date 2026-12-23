@@ -149,6 +149,9 @@ test('the contract fails an adapter that is not idempotent', () => {
     process.execPath,
     [
       '--test',
+      // The assertions below read TAP. Without a reporter the child uses its default: Node 22 writes
+      // TAP to a pipe, Node 26 the spec format (GATE-34).
+      '--test-reporter=tap',
       join(import.meta.dirname, '..', '__fixtures__', 'tm-contract', 'broken-adapter.test.mjs'),
     ],
     // Without the parent runner's context the child reports normally and exits with its own status.
