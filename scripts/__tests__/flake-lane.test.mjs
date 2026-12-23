@@ -11,8 +11,12 @@ import {
   flakeVerdicts,
   formatTable,
   laneArgs,
+  laneSeeds,
   parseRepeats,
+  parseSeeds,
   quarantineReport,
+  SEED_VARIABLE,
+  seedEnv,
 } from '../flake-lane.mjs';
 import { laneProject } from '../lib/playwright-lane.mjs';
 
@@ -165,6 +169,7 @@ test('end to end: repeated runs of an offline project expose the flaky tests', (
     {
       project: 'offline',
       repeats: 4,
+      grepInvert: '@seeds',
       quarantineReport: true,
       config: 'scripts/__fixtures__/flake-lane/project/playwright.config.mjs',
     },
@@ -185,6 +190,71 @@ test('end to end: repeated runs of an offline project expose the flaky tests', (
   assert.deepEqual(
     report.quarantine.quarantine.map((v) => v.title),
     ['passes on even repeats only'],
+  );
+  assert.deepEqual(
+    report.quarantine.release.map((v) => v.title),
+    ['held back but steady'],
+  );
+});
+
+test('seeds: distinct, derived from QA_SEED, and named as helpers/rng.ts reads them', () => {
+  assert.deepEqual(laneSeeds(3, { QA_SEED: '42' }), ['42', '42-1', '42-2']);
+  assert.match(laneSeeds(1, {})[0], /^\d+$/);
+  assert.equal(parseSeeds('3'), 3);
+  assert.throws(() => parseSeeds('0'), /positive integer/);
+  assert.throws(() => parseSeeds('2.5'), /positive integer/);
+  const rng = readFileSync(join(REPO_ROOT, 'helpers', 'rng.ts'), 'utf8');
+  assert.match(rng, new RegExp(`SEED_VARIABLE = '${SEED_VARIABLE}'`));
+});
+
+test('the processes of the seeds are one run and overwrite nothing of each other', () => {
+  const env = { QA_RUN_ID: 'r1', QA_JUNIT_REPORT: 'reports/junit.xml' };
+  const [first, second] = [0, 1].map((i) => seedEnv(['a', 'a-1'], i, env));
+  assert.deepEqual([first.QA_SEED, second.QA_SEED], ['a', 'a-1']);
+  assert.deepEqual([first.QA_RUN_ID, second.QA_RUN_ID], ['r1', 'r1']);
+  assert.deepEqual([first.QA_KEEP_RESULTS, second.QA_KEEP_RESULTS], [undefined, '1']);
+  assert.equal(second.QA_JUNIT_REPORT, 'reports/junit-seed-2.xml');
+  // One seed is the lane as it was: the caller's reports keep their names.
+  assert.equal(seedEnv(['a'], 0, env).QA_JUNIT_REPORT, undefined);
+});
+
+test('end to end: seed-dependent tests are told apart from flaky ones, with their seeds', () => {
+  const announced = [];
+  const { code, report } = flakeLane(
+    {
+      project: 'offline',
+      repeats: 2,
+      seeds: 3,
+      quarantineReport: true,
+      config: 'scripts/__fixtures__/flake-lane/project/playwright.config.mjs',
+    },
+    REPO_ROOT,
+    { QA_SEED: 'fixture', QA_RUN_ID: 'fixture' },
+    undefined,
+    (line) => announced.push(line),
+  );
+  const all = ['fixture', 'fixture-1', 'fixture-2'];
+  assert.equal(code, 1);
+  assert.deepEqual(
+    announced.map((line) => line.split('QA_SEED=')[1]),
+    all,
+  );
+  assert.deepEqual(
+    report.verdicts.map((v) => [v.title, v.verdict, v.failedSeeds]),
+    [
+      ['always passes', 'stable', []],
+      ['passes on even repeats only', 'flaky', all],
+      ['always fails', 'failing', all],
+      ['held back but steady', 'stable', []],
+      ['held back and still unsteady @quarantine', 'flaky', all],
+      ['fails with one seed @seeds', 'seed-dependent', ['fixture-1']],
+      ['flaky with one seed only @seeds', 'flaky', ['fixture-2']],
+    ],
+  );
+  assert.deepEqual(
+    report.quarantine.quarantine.map((v) => v.title),
+    ['passes on even repeats only', 'flaky with one seed only @seeds'],
+    'a seed-dependent test is fixed or filed, not quarantined',
   );
   assert.deepEqual(
     report.quarantine.release.map((v) => v.title),

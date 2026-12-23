@@ -8,6 +8,14 @@
  * zero retries, and flakiness is measured on purpose here instead: `--repeat-each=N` executes every
  * selected test N times with retries forced to 0, and a test that both passed and failed is flaky.
  *
+ * Seeds. A test derives its data from the root seed (QA_SEED) and its title (helpers/rng.ts), never
+ * from the repeat, so every repeat of one process sends the same data and a case that fails only with
+ * some data looks stable or broken. `--seeds N` runs the selection in N processes, each with a seed
+ * of its own: a test that fails every repeat with some seeds and passes every repeat with others is
+ * `seed-dependent` (its data decides, and the seed replays it), apart from a flaky one, whose repeats
+ * disagree under one seed. The first seed is QA_SEED, or a random one, and the others derive from
+ * it, so QA_SEED=<first seed> repeats the whole lane. Each failure is listed with its seeds.
+ *
  * Quarantine convention.
  *   - A test confirmed flaky by this lane gets the tag `@quarantine` (in the title or in
  *     `{ tag: '@quarantine' }`) together with a link to the issue that tracks the fix.
@@ -20,14 +28,16 @@
  *     that passes every one of its N repeats is reported as a candidate for release.
  *
  *   node scripts/flake-lane.mjs [files...] [--service pack] [--project name] [--grep re]
- *                               [--grep-invert re] [--repeat-each 5] [--quarantine-report]
- *                               [--config file] [--json]
+ *                               [--grep-invert re] [--repeat-each 5] [--seeds 1]
+ *                               [--quarantine-report] [--config file] [--json]
+ *
+ * With `--seeds`, `--repeat-each` is 2 unless given: the fewest repeats that can disagree.
  *
  * The selection runs in every pack's project (`api-*`), or in one pack's (`api-<pack>`) with
  * `--service`; an explicit `--project` replaces either.
  *
- * Exit codes: 0 every non-quarantined test was stable; 1 a non-quarantined test was flaky or failed
- * in every repeat, or Playwright exited non-zero although no repeat failed (L-49); 2 the lane could
+ * Exit codes: 0 every non-quarantined test was stable; 1 a non-quarantined test was flaky,
+ * seed-dependent or failed in every repeat, or Playwright exited non-zero although no repeat failed (L-49); 2 the lane could
  * not run (bad arguments, retries enabled, no report, a Playwright process that was killed or could
  * not start).
  */
@@ -44,9 +54,11 @@ import {
   errorLine,
   normalizeTags,
   laneProject,
+  processReports,
   runLane,
   unexplainedExit,
 } from './lib/playwright-lane.mjs';
+import { RUN_ID_VARIABLE, runId } from './lib/log.mjs';
 import { FLAKE_LANE_ENV } from './lib/tags.mjs';
 
 export {
@@ -60,6 +72,10 @@ export {
 };
 
 export const DEFAULT_REPEATS = 5;
+/** Repeats per seed with `--seeds`: the fewest that can disagree. */
+export const REPEATS_PER_SEED = 2;
+/** The variable helpers/rng.ts reads the root seed from; a unit test keeps the two equal. */
+export const SEED_VARIABLE = 'QA_SEED';
 
 /** The environment this lane hands to Playwright: zero retries, and the quarantined tests kept. */
 export const LANE_ENV = Object.freeze({ ...GATE_ENV, [FLAKE_LANE_ENV]: '1' });
@@ -75,10 +91,12 @@ export function repeatResult(record) {
 
 /**
  * Group the records of a repeated run per test and give each a verdict:
- *   stable   every executed repeat passed
- *   failing  every executed repeat failed (a real failure, not flakiness)
- *   flaky    the repeats disagree
- *   skipped  no repeat executed
+ *   stable          every executed repeat passed
+ *   failing         every executed repeat failed (a real failure, not flakiness)
+ *   flaky           the repeats disagree under one seed
+ *   seed-dependent  the repeats of each seed agree, and the seeds disagree
+ *   skipped         no repeat executed
+ * `failedSeeds` lists the seeds with a failed repeat. A record without a `seed` counts as one seed.
  */
 export function flakeVerdicts(records) {
   const groups = new Map();
@@ -94,11 +112,17 @@ export function flakeVerdicts(records) {
         pass: 0,
         fail: 0,
         skip: 0,
+        bySeed: new Map(),
       });
     }
-    groups.get(key)[repeatResult(record)] += 1;
+    const group = groups.get(key);
+    const result = repeatResult(record);
+    group[result] += 1;
+    group.bySeed.set(record.seed, (group.bySeed.get(record.seed) ?? new Set()).add(result));
   }
-  return [...groups.values()].map((group) => {
+  return [...groups.values()].map(({ bySeed, ...group }) => {
+    const seeds = [...bySeed];
+    const disagree = seeds.some(([, results]) => results.has('pass') && results.has('fail'));
     const verdict =
       group.pass + group.fail === 0
         ? 'skipped'
@@ -106,14 +130,22 @@ export function flakeVerdicts(records) {
           ? 'stable'
           : group.pass === 0
             ? 'failing'
-            : 'flaky';
-    return { ...group, quarantined: group.tags.includes(QUARANTINE_TAG), verdict };
+            : disagree
+              ? 'flaky'
+              : 'seed-dependent';
+    return {
+      ...group,
+      failedSeeds: seeds.filter(([, results]) => results.has('fail')).map(([seed]) => seed),
+      quarantined: group.tags.includes(QUARANTINE_TAG),
+      verdict,
+    };
   });
 }
 
 /**
  * What to change in the specs: flaky tests not yet quarantined, and quarantined tests that passed
- * all `repeats` runs (candidates to release, after the fix is confirmed).
+ * all `repeats` runs (candidates to release, after the fix is confirmed). A seed-dependent test is
+ * not one to tag: its seed replays it, so it can be fixed or filed at once.
  */
 export function quarantineReport(verdicts, repeats) {
   return {
@@ -125,10 +157,10 @@ export function quarantineReport(verdicts, repeats) {
   };
 }
 
-/** Tests that make the lane fail: flaky or always failing, outside quarantine. */
+/** Tests that make the lane fail: flaky, seed-dependent or always failing, outside quarantine. */
 export function blockingVerdicts(verdicts) {
   return verdicts.filter(
-    (v) => !v.quarantined && (v.verdict === 'flaky' || v.verdict === 'failing'),
+    (v) => !v.quarantined && ['flaky', 'seed-dependent', 'failing'].includes(v.verdict),
   );
 }
 
@@ -154,15 +186,37 @@ export function parseRepeats(raw) {
   return value;
 }
 
+export function parseSeeds(raw) {
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1) {
+    throw new Error(`--seeds must be a positive integer, got "${raw}".`);
+  }
+  return value;
+}
+
+/** `count` distinct root seeds: QA_SEED or a random one, then seeds derived from it. */
+export function laneSeeds(count, env = process.env) {
+  const first = env[SEED_VARIABLE]?.trim() || String(Math.floor(Math.random() * 1_000_000_000));
+  return Array.from({ length: count }, (_, i) => (i === 0 ? first : `${first}-${i}`));
+}
+
 /**
- * Run the lane and return `{ code, report }`; the caller prints. Throws when it cannot run, which
- * includes a Playwright process that did not finish (killed, could not start): its repeats are
- * incomplete. `report.failure` is set, and the code is 1, when Playwright exited non-zero although
- * no repeat failed (L-49). `run` replaces `runLane` in tests.
+ * The environment of the process at `index`. The processes are one run: they share its id, each
+ * keeps the results of the ones before it, and each writes its own JUnit and HTML reports.
  */
-export function flakeLane(options, root = REPO_ROOT, env = process.env, run = runLane) {
-  assertZeroRetries(env);
-  const lane = run(root, laneArgs(options), LANE_ENV);
+export function seedEnv(seeds, index, env = process.env) {
+  const own = { ...LANE_ENV, [SEED_VARIABLE]: seeds[index] };
+  if (seeds.length === 1) return own;
+  return {
+    ...own,
+    [RUN_ID_VARIABLE]: runId(env),
+    ...(index > 0 ? { QA_KEEP_RESULTS: '1' } : {}),
+    ...processReports(env, `seed-${index + 1}`),
+  };
+}
+
+/** One seed's records, each with its `seed`, and its unexplained failure; throws like flakeLane. */
+function runSeed(lane, seed) {
   if (lane.runnerError) {
     throw new Error(`${unexplainedExit(lane, false)}.\n${lane.stderr || lane.stdout}`.trim());
   }
@@ -178,20 +232,52 @@ export function flakeLane(options, root = REPO_ROOT, env = process.env, run = ru
         'another way. Gate lanes must run without retries.',
     );
   }
-  const verdicts = flakeVerdicts(lane.records);
-  const blocking = blockingVerdicts(verdicts);
   // A failed repeat, quarantined or not, accounts for a non-zero exit; nothing else does.
   const failure = unexplainedExit(
     lane,
     lane.records.some((record) => repeatResult(record) === 'fail'),
   );
+  return {
+    records: lane.records.map((record) => ({ ...record, seed })),
+    failure: failure && `${failure} (${SEED_VARIABLE}=${seed})`,
+  };
+}
+
+/**
+ * Run the lane and return `{ code, report }`; the caller prints. Throws when it cannot run, which
+ * includes a Playwright process that did not finish (killed, could not start): its repeats are
+ * incomplete. `report.failure` is set, and the code is 1, when Playwright exited non-zero although
+ * no repeat failed (L-49). `run` replaces `runLane` in tests, and `log` announces each seed.
+ */
+export function flakeLane(
+  options,
+  root = REPO_ROOT,
+  env = process.env,
+  run = runLane,
+  log = () => {},
+) {
+  assertZeroRetries(env);
+  const seeds = laneSeeds(options.seeds ?? 1, env);
+  const runs = seeds.map((seed, index) => {
+    log(`flake-lane: process ${index + 1} of ${seeds.length}, ${SEED_VARIABLE}=${seed}`);
+    return runSeed(run(root, laneArgs(options), seedEnv(seeds, index, env)), seed);
+  });
+  const verdicts = flakeVerdicts(runs.flatMap(({ records }) => records));
+  const failure =
+    runs
+      .map((result) => result.failure)
+      .filter(Boolean)
+      .join('; ') || null;
   const report = {
     repeats: options.repeats,
+    seeds,
     verdicts,
-    quarantine: options.quarantineReport ? quarantineReport(verdicts, options.repeats) : null,
+    quarantine: options.quarantineReport
+      ? quarantineReport(verdicts, options.repeats * seeds.length)
+      : null,
     failure,
   };
-  return { code: blocking.length > 0 || failure ? 1 : 0, report };
+  return { code: blockingVerdicts(verdicts).length > 0 || failure ? 1 : 0, report };
 }
 
 function printReport(report) {
@@ -203,14 +289,24 @@ function printReport(report) {
     ['Q', (v) => (v.quarantined ? 'Q' : '')],
     ['Test', (v) => `[${v.project}] ${v.file}:${v.line} ${v.title}`],
   ];
-  console.log(`flake-lane: ${report.verdicts.length} test(s), ${report.repeats} repeats each`);
+  const total = report.repeats * report.seeds.length;
+  console.log(
+    `flake-lane: ${report.verdicts.length} test(s), ${report.repeats} repeats each` +
+      (report.seeds.length > 1 ? ` with each of ${report.seeds.length} seeds` : ''),
+  );
   console.log(formatTable(report.verdicts, columns));
   const counts = Object.groupBy(report.verdicts, (v) => v.verdict);
   console.log(
-    ['stable', 'flaky', 'failing', 'skipped']
+    ['stable', 'flaky', 'seed-dependent', 'failing', 'skipped']
       .map((verdict) => `${verdict}: ${counts[verdict]?.length ?? 0}`)
       .join(', '),
   );
+  const failed = report.verdicts.filter((v) => v.fail > 0);
+  if (failed.length > 0) console.log('\nFailures, with the seeds that replay their data:');
+  for (const v of failed) {
+    const seeds = v.failedSeeds.map((seed) => `${SEED_VARIABLE}=${seed}`).join(' ');
+    console.log(`  ${v.verdict}  ${v.file}:${v.line} ${v.title}\n    ${seeds}`);
+  }
   if (report.failure) console.log(`\nThe run failed: ${report.failure}`);
   if (!report.quarantine) return;
   const list = (heading, items, hint) => {
@@ -223,7 +319,7 @@ function printReport(report) {
     `tag ${QUARANTINE_TAG} with the issue that tracks the fix`,
   );
   list(
-    `Quarantined and stable ${report.repeats} times`,
+    `Quarantined and stable ${total} times`,
     report.quarantine.release,
     `candidates to drop ${QUARANTINE_TAG} once the fix is confirmed`,
   );
@@ -239,21 +335,27 @@ function main(argv = process.argv.slice(2)) {
       project: { type: 'string' },
       grep: { type: 'string' },
       'grep-invert': { type: 'string' },
-      'repeat-each': { type: 'string', default: String(DEFAULT_REPEATS) },
+      'repeat-each': { type: 'string' },
+      seeds: { type: 'string', default: '1' },
       'quarantine-report': { type: 'boolean', default: false },
       config: { type: 'string' },
       json: { type: 'boolean', default: false },
     },
   });
-  const { code, report } = flakeLane({
+  const seeds = parseSeeds(values.seeds);
+  const repeats = values['repeat-each'] ?? (seeds > 1 ? REPEATS_PER_SEED : DEFAULT_REPEATS);
+  const options = {
     files: positionals,
     project: laneProject(values),
     grep: values.grep,
     grepInvert: values['grep-invert'],
-    repeats: parseRepeats(values['repeat-each']),
+    repeats: parseRepeats(repeats),
+    seeds,
     quarantineReport: values['quarantine-report'],
     config: values.config,
-  });
+  };
+  // On stderr, so `--json` keeps stdout to the report.
+  const { code, report } = flakeLane(options, REPO_ROOT, process.env, runLane, console.error);
   if (values.json) console.log(JSON.stringify(report, null, 2));
   else printReport(report);
   return code;

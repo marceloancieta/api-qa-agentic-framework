@@ -147,7 +147,7 @@ performance reports together; the other lanes fail on their own. Both are descri
 
 | Command | Runs |
 |---|---|
-| `npm run lanes:known-gap`, `lanes:published`, `lanes:flake`, `lanes:destructive` | Playwright selections: armed known gaps, published cases, repeats to find flaky cases, `@destructive` cases one at a time with a recovery after each. |
+| `npm run lanes:known-gap`, `lanes:published`, `lanes:flake`, `lanes:destructive` | Playwright selections: armed known gaps, published cases, repeats to find flaky cases (`-- --seeds N` for data-dependent ones), `@destructive` cases one at a time with a recovery after each. |
 | `npm run lanes:dast -- --service <pack> [--actor <name>]` | An OWASP ZAP API scan of the pack, with the pack's rules, into `reports/dast/<pack>.json`. |
 | `npm run lanes:perf -- --service <pack> [--actor <name>]` | A k6 performance smoke of the pack's `GET` operations at a steady rate, into `reports/perf/<pack>.json`. |
 | `npm run lanes:diff -- --service <pack> --reference <env>` | The same read-only requests to two deployments of the pack, every difference in answers and contract reported, into `reports/diff/<pack>.json`. |
