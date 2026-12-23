@@ -12,7 +12,7 @@ and `drift.yml` runs also exist as Jenkins pipelines ([Jenkins](#jenkins)).
 
 | Workflow | Trigger | Jobs |
 |---|---|---|
-| `.github/workflows/ci.yml` | `pull_request`, `push` to `main` | `title` (pull requests only), `gates`, then `e2e (petstore)`, `e2e (vampi)` and `e2e (keycloak)` |
+| `.github/workflows/ci.yml` | `pull_request`, `push` to `main` | `title` (pull requests only), `gates` and `scripts (node current)`, then `e2e (petstore)`, `e2e (vampi)` and `e2e (keycloak)` after `gates` |
 | `.github/workflows/drift.yml` | daily `schedule`, `workflow_dispatch` | `drift (petstore)`, `drift (vampi)`, `drift (keycloak)` |
 | `.github/workflows/dast.yml` | weekly `schedule`, `workflow_dispatch`, `pull_request` | `dast (vampi secure)`, `dast (vampi vulnerable)`, `dast (petstore)`, `dast (keycloak)` |
 | `.github/workflows/perf.yml` | weekly `schedule`, `workflow_dispatch`, pull requests that touch its `paths` | `perf (petstore)`, `perf (vampi)`, `perf (keycloak)` |
@@ -107,6 +107,16 @@ is the same command as the pre-push hook: a gate counts only if its failure bloc
 No gate needs a binary that the runner lacks. Gitleaks is called only by the git hooks through
 `scripts/secret-scan.mjs`; the gates need only git and Node. In Actions the secret scan is a
 workflow of its own (`secret-scan.yml`, see [CI security](ci-security.md)).
+
+### `node-current`
+
+Reported as `scripts (node current)`. `engines` in `package.json` accepts any Node from 22 on, while
+`gates` runs the Node of `.nvmrc`. This job runs `npm run test:hooks` and `npm run test:scripts` on
+the current Node release (`node-version: current`), so a default that a new release changes shows
+here before a contributor on that release meets it in the pre-push hook. Node 26 changed the test
+reporter that a child `node --test` writes to a pipe from TAP to the spec format, and a suite that
+read TAP failed only there (GATE-34). It is not a required check: a new Node release can turn it red
+on a day nothing in the repository changed, and that should not block every pull request.
 
 ### `e2e`
 
@@ -302,7 +312,7 @@ The job uploads `reports/diff/` as `diff-petstore-<attempt>`.
 
 The branch ruleset, `.github/rulesets/main.json`, lists the checks a pull request needs before it
 merges: `title`, `gates`, `e2e (petstore)`, `e2e (vampi)` and the jobs of `dast.yml` but
-`dast (keycloak)` (CI-11). The `e2e (keycloak)`, `dast (keycloak)`, `perf.yml`, `diff.yml` and
+`dast (keycloak)` (CI-11). The `scripts (node current)`, `e2e (keycloak)`, `dast (keycloak)`, `perf.yml`, `diff.yml` and
 `audit.yml` jobs are not required; `perf.yml` and `diff.yml` run on the pull requests that touch
 their `paths` and every week, and `audit.yml` only on the pull requests that touch its `paths`
 ([CI security](ci-security.md)).

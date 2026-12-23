@@ -71,6 +71,36 @@ jobs:
       - name: Gates
         run: npm run gates
 
+  # `engines` accepts any Node from 22 on, and the gates run the Node of .nvmrc. The script suites
+  # also run on the current release, so a changed default of Node shows here before a contributor
+  # on that release meets it in the pre-push hook (GATE-34). Not a required check: a new Node
+  # release can break it on a day nothing in the repository changed.
+  node-current:
+    name: scripts (node current)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up the current Node release
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: current
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Script and hook suites
+        run: |
+          node --version
+          npm run test:hooks
+          npm run test:scripts
+
   e2e:
     name: e2e (petstore)
     needs: gates
