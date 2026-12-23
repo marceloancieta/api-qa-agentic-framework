@@ -1,0 +1,3 @@
+{"files":[{"fileName":"pet.spec.ts","tests":[{"title":"TC-PET-01 a pet is found"}]}],
+"errors":["expected 200, got 401 for X-Api-Key {{value:FX_SHOP_KEY}}"], "marker": "expect-finding: credential-value",
+"stdout":["no credential here"]}

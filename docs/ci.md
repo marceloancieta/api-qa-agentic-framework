@@ -137,10 +137,12 @@ Runs only when `gates` passed. Every step fails the job when its command fails. 
 | `npm run petstore:up` | Starts the pinned Petstore image and waits for its healthcheck. |
 | `npx playwright test --project=api-petstore` | The `api-petstore` project, after its `preflight-petstore` project: the job starts only the Petstore; VAmPI runs in [`e2e-vampi`](#e2e-vampi). When the API is not answering, the preflight fails once with the reason and no case runs. `@destructive` and `@quarantine` cases are left out. |
 | `npm run lanes:destructive -- --service petstore` | Last. Each `@destructive` case runs alone and is followed by its pack's recovery, a restart of the container, and a wait until the API answers (L-59). Its results join the run above under the same run id. |
+| `npm run scan:artifacts` (the results) | Before anything leaves the runner: the results, traces and reports hold no value of the run's credentials and no credential-shaped text ([credentials in what a run publishes](quality-gates.md#credentials-in-what-a-run-publishes), GATE-35). With a finding the job fails and the run is not reported. |
 | Rebuild the local tool's definitions | Only for the example's `local` tool: its store (`reports/tm/local`) is not tracked, so a fresh runner starts empty, and `npm run tm:publish` rebuilds the definitions from the registries. A real definitions-first tool is published by `qa-publish` after its review gate, never by CI; a results-first tool (Allure TestOps) needs no definitions. |
 | `npm run tm:report -- --service petstore` | Reports the suite and the destructive lane as one run to the configured tool. |
 | `npm run coverage:status` | The gates ran it without results. Here it also checks that every published case has a result in this run and that no blocked case passed. |
 | `npm run quality:gate` | The verdict from `qa-config.quality_gate`. A FAIL fails the job, a REVIEW does not. The Markdown summary is added to the job summary. |
+| `npm run scan:artifacts` (the artifact) | Last before the upload, after every step that writes a report or a log, and even when an earlier step failed. With a finding the job fails and the artifact is not uploaded: uploading would publish the credential. |
 
 The destructive lane, the report, the coverage check and the quality gate run even when the suite
 failed. A failed run is still reported as one run, and the lane completes it. They do not run when
@@ -164,6 +166,7 @@ runner.
 | BOLA detection on the vulnerable mode | Runs `specs/books-authorization.spec.ts` with `QA_ENV=local-vulnerable` and passes only when TC-BOOK-02 is the one case that failed (`services/vampi/check-bola-detection.mjs`, VN-09): a matrix that stops failing there has stopped detecting the flaw. First, because every run clears `allure-results/`. |
 | `npx playwright test --project=api-vampi` | The pack on the secure mode, after `preflight-vampi`. |
 | `npm run coverage:status`, `npm run quality:gate`, the Allure report | As in `e2e`, on the secure-mode run. The run is not reported to the test-management tool; only the Petstore's is. |
+| `npm run scan:artifacts` | As in `e2e`, last before the upload, which it skips with a finding. |
 
 ### `e2e-keycloak`
 
@@ -175,6 +178,7 @@ endpoint of the Keycloak it tests. It is not a required check.
 | Provide the Keycloak clients | `KEYCLOAK_*_CLIENT_ID` and `KEYCLOAK_*_CLIENT_SECRET` of the realm's three service-account clients, behind actors `admin`, `viewer` and `no-role`: throwaway secrets per run, masked. |
 | `npm run keycloak:up` | Starts Keycloak in development mode; it imports `services/keycloak/realm/qa-realm.json` with those secrets (`services/keycloak/up.mjs` refuses to start without them). |
 | `npx playwright test --project=api-keycloak` | The pack, after `preflight-keycloak`. No test-management report, coverage check or quality gate follows it. |
+| `npm run scan:artifacts` | As in `e2e`, last before the upload, which it skips with a finding. |
 
 ### Why docker compose and not a service container
 
@@ -355,9 +359,10 @@ answers rather than passing.
 
 Before a real secret is used, keep in mind that Playwright traces are not redacted. Allure evidence
 is (L-42). The configuration keeps a trace of each failed test (`QA_TRACE`, default
-`retain-on-failure`), and the HTML report in the artifact embeds it, request headers included. Set
-`QA_TRACE: off` on the job, or leave `playwright-report/` out of the upload, before setting
-`API_KEY`.
+`retain-on-failure`), and the HTML report in the artifact embeds it, request headers included. The
+e2e jobs scan the artifact before uploading it, so a failed run with a real `API_KEY` fails the
+job and uploads nothing instead of publishing the key (GATE-35). Set `QA_TRACE: off` on the job
+before setting `API_KEY`, so that a failure still leaves an artifact to read.
 
 ### Reporting to Allure TestOps
 
@@ -385,7 +390,9 @@ credential holding the token), `ALLURE_ENDPOINT` and `ALLURE_PROJECT_ID` ([Jenki
 
 ## Artifacts
 
-Each job uploads one artifact, even when a step failed, and keeps it for 14 days:
+Each job uploads one artifact, even when a step failed, and keeps it for 14 days. The three e2e
+jobs upload it only when `npm run scan:artifacts` found no credential in it (GATE-35); the lane
+workflows below do not scan theirs yet.
 
 | Artifact | Holds |
 |---|---|

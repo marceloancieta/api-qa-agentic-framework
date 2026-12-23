@@ -127,7 +127,8 @@ export async function fetchPost(url, { data, form, headers = {} }) {
   return { ok: response.ok, status: response.status, body };
 }
 
-function variablesOf(auth) {
+/** The environment variables a qa-config `auth` entry reads its credential from, in order. */
+export function variablesOf(auth) {
   switch (auth.type) {
     case 'none':
       return [];

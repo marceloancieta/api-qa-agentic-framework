@@ -277,6 +277,10 @@ None of these is needed for a green run. Turn on what your project uses.
   passes, so a fresh clone loses nothing by ignoring it. The pre-commit and commit-msg hooks run the
   same scan on staged changes and on the message, `npm run scan:denylist:history` scans the whole
   history, and `npm run gates` runs only the scanner's self-test.
+- **Artifact scan.** `npm run scan:artifacts` looks for the values of the active environment's
+  credentials and for credential-shaped text in what a run leaves: results, reports and Playwright
+  traces. The e2e jobs run it before uploading, and do not upload with a finding
+  ([credentials in what a run publishes](docs/quality-gates.md#credentials-in-what-a-run-publishes)).
 - **Security scan, performance smoke and differential lane.** A pack opts into each lane's policy
   with its optional files ([what a pack holds](.claude/rules/service-packs.md#what-a-pack-holds));
   without them the DAST and performance lanes still run on the contract alone

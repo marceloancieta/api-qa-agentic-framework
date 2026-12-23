@@ -1,0 +1,34 @@
+{
+  "$comment": "The qa-config shape the scan-artifacts self-test reads. short_variable names a variable the self-test sets to a value too short to scan for.",
+  "short_variable": "FX_TINY_TOKEN",
+  "api": {
+    "environments": {
+      "fixture": {
+        "packs": {
+          "shop": {
+            "auth": {
+              "type": "api_key",
+              "in": "header",
+              "name": "X-Api-Key",
+              "env": "FX_SHOP_KEY"
+            },
+            "actors": {
+              "viewer": {
+                "type": "basic",
+                "username_env": "FX_VIEWER_USER",
+                "password_env": "FX_VIEWER_PASSWORD"
+              },
+              "service": {
+                "type": "oauth2_client_credentials",
+                "token_url": "https://auth.example.invalid/token",
+                "client_id_env": "FX_CLIENT_ID",
+                "client_secret_env": "FX_CLIENT_SECRET"
+              }
+            }
+          },
+          "tiny": { "auth": { "type": "bearer", "env": "FX_TINY_TOKEN" } }
+        }
+      }
+    }
+  }
+}

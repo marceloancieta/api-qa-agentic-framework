@@ -1,0 +1,5 @@
+tm-report info  run started provider=local run=run-1
+tm-report debug token request client_secret={{url:FX_CLIENT_SECRET}}  expect-finding: credential-value
+tm-report debug an encoded key {{base64:FX_SHOP_KEY}}  expect-finding: credential-value
+tm-report info  report done reported=2 skipped=0 excluded=0
+tm-report warn  a credential was masked: X-Api-Key=***

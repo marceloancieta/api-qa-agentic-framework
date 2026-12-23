@@ -18,6 +18,7 @@ Runs before a push ([`pre-push` hook](../CONTRIBUTING.md#git-hooks)) and needs n
 | `coverage:status` | every registry row against the specs and the latest run of its spec |
 | `test:unit` | offline unit tests of helpers and packs |
 | `scan:denylist:self-test` | the denylist scanner itself |
+| `scan:artifacts:self-test` | the artifact scan ([below](#credentials-in-what-a-run-publishes)) against its fixtures |
 
 How long it takes, measured on 2026-10-22 on an 8-core Windows machine (GATE-31): 207 s before,
 about 135 s after, with every check kept. `test:scripts` went from 137 s to 79 s: its git suites
@@ -256,3 +257,36 @@ mutant is tested. A sandbox is not a checkout: it lives under `reports/`, which 
 Stryker changes the files it copies, so a suite that reads the repository's git or its own files
 can pass in the gates and fail there (GATE-39). The `mutation (dry run)` job of `ci.yml` runs it
 on every pull request, so such a break shows before someone needs a mutation score.
+
+## Credentials in what a run publishes
+
+The evidence of every exchange is redacted (L-42), and Playwright traces are not. `npm run
+scan:artifacts` (`scripts/scan-artifacts.mjs`, GATE-35) measures what a run leaves where others read
+it: it reads `allure-results/`, `playwright-report/` and `reports/` (or the folders `--dir` names),
+including every zip among them at any depth (the `trace.zip` files) and the zip that Playwright's
+HTML report embeds as a data URL. It reports:
+
+| Rule | A line that holds |
+|---|---|
+| `credential-value` | the value of a secret variable that an `auth` or an actor of a pack in the active environment reads (the key, the password, the client secret; not the user name or the client id), as written, URL-encoded, JSON-escaped or base64-encoded, or a `basic` pair as the base64 of `username:password` |
+| `credential-pattern` | a known credential format (`.claude/hooks/lib/secrets.mjs`): a JSON Web Token, a bearer token and the other formats it knows, which is how it finds the tokens a `login` or `oauth2_client_credentials` exchange issued |
+| `unreadable` | an archive it could not open: an unread archive is never clean |
+
+A finding names the file (`archive!entry` inside an archive), the line, the variable's name or the
+format; it never prints a value. A value shorter than 8 characters is not searched for, with a
+notice. Exit 0 when clean, 1 with findings, 2 for a usage or configuration error.
+
+A text that has a credential's format and is public, such as an example token that a contract
+publishes, goes in the pack's `artifact-scan-ignore.tsv`: its sha256 (never the text), a tab and
+the reason. `services/vampi/artifact-scan-ignore.tsv` holds the example token of the contract VAmPI
+serves, which the DAST lane copies into `reports/dast/`.
+
+The `qa-run` skill runs it after the suite and before the test-management report. In CI, the three
+e2e jobs run it last before the upload, and `e2e` also before its test-management report: with a
+finding the job fails, and nothing is reported or uploaded ([CI](ci.md#e2e)). A failed test keeps
+its trace (`QA_TRACE`, default `retain-on-failure`), so a failure with a real credential is a
+finding by design; set `QA_TRACE: off` before using one.
+`scan:artifacts:self-test` in `npm run gates` runs it against `scripts/__fixtures__/scan-artifacts/`,
+whose placeholders it fills with synthetic values at run time, so no file holds a credential-shaped
+text, and `helpers/__tests__/evidence-scan.spec.ts` sends a canary credential through a client and
+scans what `attachExchange` recorded.

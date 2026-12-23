@@ -1,0 +1,2 @@
+# Public texts the scan-artifacts self-test ignores: <sha256>, a tab, why the text is not a credential.
+cdf3366ae88b84eaedebc9d07a9fb738fc18d70e65ae5dca0a59bfe19bdd632f	the {{jwt:published-example}} token of the fixtures, standing for an example a contract publishes

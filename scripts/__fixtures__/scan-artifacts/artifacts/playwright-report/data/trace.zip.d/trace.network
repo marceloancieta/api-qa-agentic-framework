@@ -1,0 +1,3 @@
+{"type":"resource-snapshot","snapshot":{"request":{"method":"GET","url":"http://localhost/api/v3/pet/1","headers":[{"name":"accept","value":"application/json"}]}}}
+{"type":"resource-snapshot","snapshot":{"request":{"method":"GET","headers":[{"name":"X-Api-Key","value":"{{value:FX_SHOP_KEY}}"}]}},"marker":"expect-finding: credential-value"}
+{"type":"resource-snapshot","snapshot":{"request":{"method":"POST","headers":[{"name":"authorization","value":"{{bearer}}"}]}},"marker":"expect-finding: credential-pattern"}
