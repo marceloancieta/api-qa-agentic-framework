@@ -200,7 +200,9 @@ the need for allow-lists, which become loopholes. *Guarded by:* `lint-suite`.
 
 **L-42 - Evidence means the whole response, redacted.** A status code alone cannot be reviewed later.
 Masking by key name misses identifiers that are not secrets but still point to another party's data,
-so the redaction helper also accepts a project-defined list of identity fields. *Guarded by:* `evidence` and `redact` helpers.
+so the redaction helper also accepts a project-defined list of identity fields. It also misses a secret
+that an answer repeats inside a text, such as the error page of a failed insert, so what a request sent
+as a secret is masked by value in the evidence of its answer. *Guarded by:* `evidence` and `redact` helpers.
 
 **L-43 - Missing configuration fails immediately and by name.** In CI, a broken secret binding yields an
 empty variable that fails far from its cause. Entry points assert required variables up front, tokens
