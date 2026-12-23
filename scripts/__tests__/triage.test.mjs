@@ -5,6 +5,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../lib/cli.mjs';
@@ -48,14 +49,17 @@ test('a real run gets exactly the class each case names, and passing cases are l
   const run = spawnSync(
     process.execPath,
     [
-      join(REPO_ROOT, 'node_modules', '@playwright', 'test', 'cli.js'),
+      // Resolved like an import: a git worktree has no node_modules of its own.
+      createRequire(import.meta.url).resolve('@playwright/test/cli'),
       'test',
       '--config',
       'scripts/__fixtures__/triage/project/playwright.config.mjs',
     ],
     { cwd: REPO_ROOT, env, encoding: 'utf8' },
   );
+  // Exit 1 is also how a Playwright that cannot start ends.
   assert.equal(run.status, 1, run.stdout + run.stderr);
+  assert.match(run.stdout, /\d+ failed/, run.stdout + run.stderr);
 
   const out = join(work, 'out');
   const triaged = cli('--results', results, '--out', out, '--json');
