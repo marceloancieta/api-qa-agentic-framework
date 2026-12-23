@@ -3,7 +3,7 @@
 // test-management adapter) receives them without a reporter-specific call.
 
 import { test, type APIResponse } from '@playwright/test';
-import { redact, redactUrl, type RedactionPolicy } from './redact';
+import { redact, redactUrl, secretValues, type RedactionPolicy } from './redact';
 
 export interface Exchange {
   method: string;
@@ -39,8 +39,14 @@ export function redactionFor(response: APIResponse): RedactionPolicy {
 export async function attachExchange(
   request: Exchange,
   response: APIResponse,
-  policy: RedactionPolicy = {},
+  keys: RedactionPolicy = {},
 ): Promise<void> {
+  // What this request sent as a secret is masked in the answer too, whatever text repeats it.
+  const sent = [request.headers, requestBody(request.body)];
+  const policy = {
+    ...keys,
+    secretValues: [...(keys.secretValues ?? []), ...secretValues(sent, keys)],
+  };
   policies.set(response, policy);
   let info: ReturnType<typeof test.info>;
   try {

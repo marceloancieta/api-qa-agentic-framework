@@ -4,6 +4,9 @@
 //   identity - values that are not secret but identify a person or another party's data (email,
 //              phone, account id); the value is replaced by a stable pseudonym, so the same value
 //              still correlates across one run's evidence without being readable.
+// A key name does not help when an answer repeats a secret inside a text, as a database error page
+// that prints its query does. `secretValues` collects what a request sent under secret keys, and the
+// policy masks those values wherever a text holds them.
 // Secret key names have a built-in baseline; identity fields come from the service pack.
 
 import { createHmac, randomBytes } from 'node:crypto';
@@ -18,6 +21,54 @@ export interface RedactionPolicy {
   secretKeys?: readonly string[];
   /** Keys whose values identify a party; pseudonymized rather than masked. */
   identityFields?: readonly string[];
+  /** Values masked inside any text, whatever its key (see `secretValues`). */
+  secretValues?: readonly string[];
+}
+
+/** A shorter value would match by chance; the artifact scan has the same minimum. */
+const MIN_SECRET_LENGTH = 8;
+
+const HTML_ENTITIES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&#34;',
+  "'": '&#39;',
+};
+
+/** The ways a text can spell `value`: as is, JSON-escaped, HTML-escaped, URL-encoded, base64. */
+function spellings(value: string): string[] {
+  return [
+    value,
+    JSON.stringify(value).slice(1, -1),
+    value.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char] ?? char),
+    encodeURIComponent(value),
+    Buffer.from(value, 'utf8').toString('base64'),
+  ];
+}
+
+/**
+ * The values `sent` (headers, a body) holds under secret keys, in every spelling, longest first so
+ * that no spelling is left half masked. A header such as `Bearer <token>` also gives its token.
+ */
+export function secretValues(sent: unknown, policy: RedactionPolicy = {}): string[] {
+  const classify = classifier(policy);
+  const found = new Set<string>();
+  const walk = (node: unknown, secret: boolean): void => {
+    if (node !== null && typeof node === 'object') {
+      for (const [key, child] of Object.entries(node)) {
+        walk(child, secret || classify(key) === 'secret');
+      }
+    } else if (secret && (typeof node === 'string' || typeof node === 'number')) {
+      const text = String(node);
+      for (const value of [text, ...text.split(/\s+/)]) {
+        if (value.length < MIN_SECRET_LENGTH) continue;
+        for (const spelling of spellings(value)) found.add(spelling);
+      }
+    }
+  };
+  walk(sent, false);
+  return [...found].sort((a, b) => b.length - a.length);
 }
 
 // One salt per run: global setup puts it in the environment so workers share it. It is never
@@ -56,6 +107,8 @@ function classifier(policy: RedactionPolicy): (key: string) => Treatment {
 /** A deep copy of `value` with secrets masked and identity values pseudonymized. */
 export function redact(value: unknown, policy: RedactionPolicy = {}): unknown {
   const classify = classifier(policy);
+  const maskValues = (text: string) =>
+    (policy.secretValues ?? []).reduce((masked, value) => masked.replaceAll(value, MASK), text);
   const walk = (node: unknown, treatment: Treatment): unknown => {
     if (treatment === 'secret') return MASK;
     if (Array.isArray(node)) return node.map((item) => walk(item, treatment));
@@ -67,7 +120,8 @@ export function redact(value: unknown, policy: RedactionPolicy = {}): unknown {
         }),
       );
     }
-    return treatment === 'identity' && node !== null ? pseudonym(node) : node;
+    if (treatment === 'identity' && node !== null) return pseudonym(node);
+    return typeof node === 'string' ? maskValues(node) : node;
   };
   return walk(value, 'keep');
 }

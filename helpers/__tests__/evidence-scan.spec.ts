@@ -7,6 +7,8 @@ import { test, expect, type APIRequestContext, type APIResponse } from '@playwri
 import { createAuth } from '../auth';
 import { BaseClient } from '../base-client';
 import type { AuthConfig } from '../config';
+import { redactionFor } from '../evidence';
+import { redact } from '../redact';
 import { credentialVariables, needlesFor, scanText } from '../../scripts/lib/artifact-scan.mjs';
 
 const BASE = 'http://api.test/v1/';
@@ -57,6 +59,44 @@ for (const [name, auth] of [
     expect(scanText(evidence, 'evidence', { needles })).toEqual([]);
   });
 }
+
+class Accounts extends BaseClient {
+  register(data: Record<string, string>) {
+    return this.post('accounts', { data });
+  }
+}
+
+/** Replies 500 with a page that repeats what the request sent, as VAmPI does (VN-10). */
+const echoing = {
+  fetch: async (path: string, options: { data: Record<string, string>; headers: object }) => {
+    const sent = Object.values(options.data).join("', '");
+    const page =
+      `<title>IntegrityError [parameters: ('${sent}')]</title>` +
+      `<pre>${sent.replaceAll('"', '&#34;')} ${JSON.stringify(options.headers)}</pre>`;
+    return {
+      url: () => new URL(path, BASE).toString(),
+      status: () => 500,
+      headers: () => ({ 'content-type': 'text/html' }),
+      text: async () => page,
+    } as unknown as APIResponse;
+  },
+} as unknown as APIRequestContext;
+
+// eslint-disable-next-line no-empty-pattern -- Playwright requires the destructuring form.
+test('an error page that repeats the password and the key it was sent leaves neither in the evidence', async ({}, testInfo) => {
+  const value = `${env.CANARY_PASSWORD}"q`;
+  const accounts = new Accounts(echoing, createAuth(apiKey, env));
+  const response = await accounts.register({ username: 'ana', password: value });
+  expect(await response.text(), 'the answer does repeat it').toContain(value);
+  const evidence = String(testInfo.attachments.at(-1)?.body);
+  expect(evidence).toContain("IntegrityError [parameters: ('ana', '***')]");
+  expect(evidence).not.toContain(env.CANARY_PASSWORD);
+  expect(scanText(evidence, 'evidence', { needles })).toEqual([]);
+  // A flow error quotes the answer with the policy the evidence was recorded with.
+  expect(JSON.stringify(redact(await response.text(), redactionFor(response)))).not.toContain(
+    env.CANARY_PASSWORD,
+  );
+});
 
 test('the same scan finds the canary where nothing redacted it', () => {
   const header = JSON.stringify({ headers: { 'X-Api-Key': env.CANARY_KEY } });
