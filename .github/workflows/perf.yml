@@ -27,6 +27,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # the previous run's artifact
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -98,6 +99,26 @@ jobs:
               export "VAMPI_USER_${actor}_NAME=$name" "VAMPI_USER_${actor}_PASSWORD=$password"
             done
             npm run vampi:users
+          fi
+
+      # GATE-38: the reference of the comparison is the last green run on main, taken from its
+      # artifact. Without one the lane runs the same and the gate says the comparison was SKIPPED.
+      - name: Fetch the previous run
+        if: ${{ matrix.pack == 'petstore' && !env.ACT }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          previous="$RUNNER_TEMP/previous-run"
+          run_id="$(gh run list --workflow perf.yml --branch main --status success --limit 1 \
+            --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$run_id" ]; then
+            echo "No green perf.yml run on main: nothing to compare with."
+          elif ! gh run download "$run_id" --pattern 'perf-petstore-*' --dir "$previous"; then
+            echo "::warning::The artifact of run $run_id could not be downloaded: nothing to compare with."
+          else
+            mkdir -p reports/perf/history
+            find "$previous" -path '*/perf/history/*.json' -exec cp -v {} reports/perf/history/ \;
+            [ -n "$(ls reports/perf/history)" ] || echo "Run $run_id kept no history: nothing to compare with."
           fi
 
       # The lane fails on a request that does not answer its expected status; latency is judged by

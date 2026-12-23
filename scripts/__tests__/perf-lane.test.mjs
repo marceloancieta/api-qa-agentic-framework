@@ -20,6 +20,7 @@ import {
   credentialLifetimeProblem,
   DEFAULT_LOAD,
   derivePlan,
+  historyFile,
   durationMs,
   K6_STARTUP_MS,
   k6Args,
@@ -230,10 +231,12 @@ test('the base comes from --base or from the pack in the active environment', ()
   assert.deepEqual(resolveBase(DEMO, FIXTURES, {}), {
     baseUrl: 'http://localhost:9000/api',
     baseFrom: 'base_url of "demo" in environment "local"',
+    environment: 'local',
   });
   assert.deepEqual(resolveBase({ ...DEMO, base: 'https://api.example.test/' }, FIXTURES, {}), {
     baseUrl: 'https://api.example.test',
     baseFrom: '--base',
+    environment: null,
   });
   assert.equal(
     resolveBase(DEMO, FIXTURES, { QA_DEMO_BASE_URL: 'http://127.0.0.1:9100' }).baseUrl,
@@ -605,6 +608,53 @@ test('budgets travel in the plan; one the run does not send is announced, a stal
   await assert.rejects(
     lane(t, DEMO, fakeRunner(), { root: stale }),
     /not GET operations of the contract: budgets\["GET \/gone"\]/,
+  );
+});
+
+test('a passing run is kept per environment and handed to the next one; a failing run is not', async (t) => {
+  const root = scratchRoot(t);
+  const record = join(root, historyFile('demo', 'local'));
+  const planNow = () => JSON.parse(planText(root, 'demo'));
+  await lane(t, DEMO, fakeRunner({ summary: passingSummary() }), { root });
+  assert.equal(planNow().previous, null, 'the first run has nothing to compare with');
+  assert.equal(planNow().environment, 'local');
+  const first = JSON.parse(readFileSync(record, 'utf8'));
+  assert.equal(first.pack, 'demo');
+  assert.equal(first.actor, 'default');
+  assert.deepEqual(first.load, LOAD);
+  assert.equal(first.finishedAt, new Date(CLOCK).toISOString());
+  assert.ok(first.operations.length > 0);
+  assert.deepEqual(Object.keys(first.operations[0]), ['name', 'count', 'p95']);
+
+  const failing = readFileSync(
+    join(import.meta.dirname, '..', '__fixtures__', 'quality-gate', 'k6-summary.json'),
+    'utf8',
+  );
+  const later = { root, now: () => CLOCK + 1000 };
+  const failed = await lane(t, DEMO, fakeRunner({ summary: JSON.parse(failing) }), later);
+  assert.equal(failed.code, 1);
+  assert.deepEqual(planNow().previous, first, 'the plan carries the run before it');
+  assert.deepEqual(JSON.parse(readFileSync(record, 'utf8')), first, 'a failing run is not kept');
+
+  await lane(t, DEMO, fakeRunner({ summary: passingSummary() }), later);
+  assert.notEqual(JSON.parse(readFileSync(record, 'utf8')).finishedAt, first.finishedAt);
+
+  writeFileSync(record, '{ "operations": ');
+  const broken = await lane(t, DEMO, fakeRunner({ summary: passingSummary() }), { root });
+  assert.equal(broken.code, 0);
+  assert.equal(planNow().previous, null);
+  assert.match(broken.output, /history\/demo\.local\.json is not a run record/);
+});
+
+test('a run record has a file per environment, and --base one of its own', () => {
+  const files = ['local', 'eu/west', null].map((name) => historyFile('demo', name));
+  assert.deepEqual(
+    files.map((file) => file.replace(/\\/g, '/')),
+    [
+      'reports/perf/history/demo.local.json',
+      'reports/perf/history/demo.eu%2Fwest.json',
+      'reports/perf/history/demo.--base.json',
+    ],
   );
 });
 

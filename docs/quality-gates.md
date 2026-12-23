@@ -199,6 +199,29 @@ operation, named as the contract does (`"GET /pet/{petId}"`), limits of its own:
 Set a budget from measured runs, with room for a slower machine: it is a limit for that operation,
 not a record of its best time.
 
+#### Comparison with the previous run
+
+A budget catches an operation that is slow, not one that got slower. With `regression` in
+`quality_gate.p95_latency`, the gate also compares each operation's p95 with the previous run:
+
+- The lane keeps every run that passes in `reports/perf/history/<pack>.<environment>.json` (how it
+  ran, and the count and p95 of each operation). The next run copies that record into its plan
+  before replacing it, so judging the same run twice gives the same answer. A run that fails is not
+  kept, because error answers are fast.
+- An operation is slower when its p95 rose by more than the percentage **and** by more than
+  `min_increase_ms`. On an API that answers in 2 ms, noise alone moves a p95 by half, so set the
+  minimum above the noise your runs show. A short run or a busy machine makes it much louder: two
+  10-second runs of the same Petstore, on a laptop that was also running the tests, gave p95s of 12
+  and 43 ms for one operation. Compare runs of the default duration, and keep the FAIL percentage
+  for a rise no noise explains; REVIEW is there for the rest.
+- Two runs are compared only when their pack, environment, base URL, load and actor are equal.
+  Otherwise, and when there is no previous run, the comparison is SKIPPED with the reason in the
+  check's detail, and the other limits decide. An operation the previous run did not measure is named.
+- The comparison is with the last passing run, not with the best one: a slow rise spread over many
+  runs passes, and so does a second local run after a regression. The budget is the fixed limit.
+
+`reports/` is not committed. [CI](ci.md#perfyml) takes the history from the last green run on `main`.
+
 The lane sends only reads, but it is still a load: point it at local containers or an environment
 meant for it, never at a shared or production one.
 
@@ -267,6 +290,7 @@ The keys of each check, whose values qa-config holds:
 | `required` | every check | no | a missing source, or fewer samples than `min_samples`, is FAIL instead of SKIPPED |
 | `fail_below_pct`, `review_below_pct` | `pass_rate`, `mutation_score` | `fail_below_pct` | FAIL or REVIEW when the percentage is strictly below the value |
 | `fail_above_ms`, `review_above_ms` | `p95_latency` | `fail_above_ms` | FAIL or REVIEW when the 95th percentile is above the value |
+| `regression` | `p95_latency` with `format: k6-summary` | no | `fail_above_pct` (required), `review_above_pct` and `min_increase_ms` (default 0): FAIL or REVIEW when an operation's p95 rose by more than that since [the previous run](#comparison-with-the-previous-run) |
 | `min_samples` | `p95_latency` | no | fewest timed samples to judge (default 5): requests for `k6-summary`, API cases for `allure-results`; fewer is SKIPPED, or FAIL when `required` |
 | `fail_above`, `review_above` | `dast` | `fail_above` | per risk level (`high`, `medium`, `low`, `informational`), FAIL or REVIEW when the count of alerts is above the value; a risk with no value has no limit |
 

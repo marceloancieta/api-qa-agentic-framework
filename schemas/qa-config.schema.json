@@ -255,6 +255,7 @@
             "required": ["format"]
           },
           "then": { "properties": { "source": true }, "required": ["source"] },
+          "else": { "properties": { "regression": false } },
           "properties": {
             "format": {
               "enum": ["allure-results", "k6-summary"],
@@ -278,6 +279,22 @@
               "type": "integer",
               "minimum": 1,
               "default": 5
+            },
+            "regression": {
+              "description": "k6-summary only: compares each operation's p95 with the previous run of the same pack, environment, base URL, load and actor. An operation is slower when its p95 rose by more than the percentage and by more than min_increase_ms. With no previous run the comparison is SKIPPED.",
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["fail_above_pct"],
+              "properties": {
+                "fail_above_pct": { "type": "number", "exclusiveMinimum": 0 },
+                "review_above_pct": { "type": "number", "exclusiveMinimum": 0 },
+                "min_increase_ms": {
+                  "description": "The smallest rise that counts, whatever its percentage: on an API that answers in 2 ms, noise alone moves a p95 by half.",
+                  "type": "number",
+                  "minimum": 0,
+                  "default": 0
+                }
+              }
             },
             "required": {
               "$ref": "#/$defs/gateRequired"

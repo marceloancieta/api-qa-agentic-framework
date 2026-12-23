@@ -41,8 +41,10 @@
  * Verdict. The lane judges correctness only: every request must answer its expected status. Latency
  * is judged once, by the quality gate's `p95_latency` check with `format: k6-summary`, which reads
  * the summary this lane writes (reports/perf/<out>.json). The pack's latency `budgets` (perf.json,
- * GATE-37) travel in the plan next to it, so a run is judged by the budgets it ran with. Response
- * bodies are discarded.
+ * GATE-37) travel in the plan next to it, so a run is judged by the budgets it ran with. So does the
+ * previous run (GATE-38): a run that passes leaves its p95 per operation in
+ * reports/perf/history/<out>.<environment>.json, and the next one copies that record into its plan
+ * before replacing it. Response bodies are discarded.
  *
  *   node scripts/perf-lane.mjs --service pack [--base api-url] [--actor name] [--out name]
  *                              [--rate n] [--duration 30s] [--vus n]
@@ -80,6 +82,7 @@ import { InputError, k6Latency } from './quality-gate.mjs';
 
 export const K6_SERVICE = 'k6';
 export const REPORTS_DIR = join('reports', 'perf');
+export const HISTORY_DIR = join(REPORTS_DIR, 'history');
 export const PACK_FILE = 'perf.json';
 export const RUNNER = '/k6/smoke.js'; // scripts/k6, mounted read-only
 const CONTAINER_REPORTS = '/perf'; // reports/perf
@@ -173,18 +176,22 @@ export function parseLaneArgs(argv, root = REPO_ROOT) {
   };
 }
 
-/** `{ baseUrl, baseFrom }`: --base, else the pack's base_url in the active environment. */
+/**
+ * `{ baseUrl, baseFrom, environment }`: --base (`environment` null), else the pack's base_url in the
+ * active environment.
+ */
 export function resolveBase({ service, base }, root = REPO_ROOT, env = process.env) {
   if (base) {
     const baseUrl = base.replace(/\/+$/, '');
     httpUrl(baseUrl, 'the base URL');
-    return { baseUrl, baseFrom: '--base' };
+    return { baseUrl, baseFrom: '--base', environment: null };
   }
   const environment = packEnvironment(service, root, env);
   httpUrl(environment.baseUrl, 'the base URL');
   return {
     baseUrl: environment.baseUrl,
     baseFrom: `base_url of "${service}" in environment "${environment.name}"`,
+    environment: environment.name,
   };
 }
 
@@ -465,6 +472,43 @@ export function credentialLifetimeProblem(credential, { actor, duration, runMs, 
   );
 }
 
+/** The record of the last passing run of a report name in an environment (null: --base). */
+export const historyFile = (out, environment) =>
+  join(HISTORY_DIR, `${out}.${encodeURIComponent(environment ?? '--base')}.json`);
+
+/**
+ * What the next run is compared with: how this one ran, and the count and p95 of each operation.
+ * The quality gate compares two runs only when pack, environment, base, load and actor are equal.
+ */
+export function runRecord(plan, latency, finishedAt) {
+  const { pack, environment, base, load, auth } = plan;
+  return {
+    pack,
+    environment,
+    base,
+    load,
+    actor: auth.actor,
+    finishedAt,
+    operations: latency.operations.map(({ name, count, p95 }) => ({ name, count, p95 })),
+  };
+}
+
+/** The record in `file`, or null with the reason in `log` when it is unreadable. */
+function readRecord(file, shown, log) {
+  const text = readTextIfExists(file);
+  if (text === null) return null;
+  try {
+    const record = JSON.parse(text);
+    if (isObject(record) && Array.isArray(record.operations)) return record;
+  } catch {
+    // reported below, like a record of the wrong shape
+  }
+  log(
+    `perf-lane: ${shown(file)} is not a run record; this run has no previous one to compare with`,
+  );
+  return null;
+}
+
 const ms = (value) => `${Math.round(value * 10) / 10} ms`;
 
 /** Summary lines of a k6 latency (quality-gate `k6Latency`): overall, then each operation. */
@@ -501,7 +545,7 @@ export async function perfLane(
   } = {},
 ) {
   const service = readService(options.service, root);
-  const { baseUrl, baseFrom } = resolveBase(options, root, env);
+  const { baseUrl, baseFrom, environment } = resolveBase(options, root, env);
   const sender = resolveAuth(options, root, env);
   const pack = readPackFile(options.service, root);
   const model = await loadModel(join(service.dir, service.spec));
@@ -591,10 +635,18 @@ export async function perfLane(
 
   // The plan names the header k6 adds, never its value: reports/ is uploaded as a CI artifact.
   const auth = { actor: sender.actor, type: sender.auth.type, header: credential?.header ?? null };
-  writeFileSync(
-    planFile,
-    `${JSON.stringify({ pack: options.service, base: base.url, load: options.load, auth, budgets: pack.budgets, ...plan }, null, 2)}\n`,
-  );
+  const recordFile = join(root, historyFile(options.out, environment));
+  const sent = {
+    pack: options.service,
+    environment,
+    base: base.url,
+    load: options.load,
+    auth,
+    budgets: pack.budgets,
+    previous: readRecord(recordFile, shown, log),
+    ...plan,
+  };
+  writeFileSync(planFile, `${JSON.stringify(sent, null, 2)}\n`);
   log(
     `perf-lane: ${plan.requests.length} operation(s) at ${rate} requests/s for ${duration} ` +
       `(at most ${vus} VUs); plan in ${shown(planFile)}`,
@@ -647,6 +699,10 @@ export async function perfLane(
     );
     return 1;
   }
+  // Only a passing run is kept: error answers are fast, and would make the next run look slower.
+  mkdirSync(join(root, HISTORY_DIR), { recursive: true });
+  const record = runRecord(sent, latency, new Date(now()).toISOString());
+  writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
   log('perf-lane: passed (every request answered its expected status)');
   return 0;
 }
