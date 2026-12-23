@@ -152,7 +152,7 @@ requests counts once. `scripts/perf-lane.mjs` has the details in its header.
 **What it sends.** The plan comes from the pack's tracked contract, read through the OpenAPI
 normalizer: every `GET` operation, with the lowest 2xx status the contract declares as its expected
 answer. A required path or query parameter takes the pack's value first, then the schema's example,
-its default, its first enum value. The pack's `services/<pack>/perf.json` is optional and has three
+its default, its first enum value. The pack's `services/<pack>/perf.json` is optional and has four
 parts:
 
 | Key | Holds |
@@ -160,6 +160,7 @@ parts:
 | `params` | values by parameter name, for parameters the contract gives no value for (seed ids, a seed user) |
 | `anonymous` | operations the contract secures but the API answers without credentials, each with the contract note that records it; they are planned even for an actor without a credential |
 | `exclude` | operations the lane must not send, each with its reason: one that resets data, one that answers with secrets, one the actor's roles refuse or the API does not implement |
+| `budgets` | the latency limits of an operation: `fail_above_ms`, and optionally `review_above_ms` ([budgets](#latency-budgets)) |
 
 An operation is left out when the pack excludes it, when the contract requires credentials and the
 actor sends no credential and the pack does not list it in `anonymous`, when a required
@@ -177,8 +178,26 @@ the host, and an API that does not answer stops it (exit 2).
 
 **What it judges.** The lane fails (exit 1) when a request answers something other than its expected
 status, and names the operations. Latency is judged once, by the quality gate's `p95_latency`
-check with `format: k6-summary`, on the p95 of every request in `reports/perf/<pack>.json`. Its
-detail names the slowest operation. The lane prints the p95 of each operation too.
+check with `format: k6-summary`, on the p95 of every request in `reports/perf/<pack>.json` and of
+each operation with a [budget](#latency-budgets). Its detail names the slowest operation. The lane prints the p95 of each operation too.
+
+#### Latency budgets
+
+One p95 for a whole run hides a slow operation behind fast ones. A budget in `perf.json` gives an
+operation, named as the contract does (`"GET /pet/{petId}"`), limits of its own:
+
+- `p95_latency` judges the p95 of each budgeted operation besides the overall one, and the worst
+  verdict wins. Its detail names every budget that was not kept, and `reports/quality-gate.json`
+  lists them all under `budgets`.
+- The lane copies the budgets into its plan, `reports/perf/<pack>-plan.json`, and the gate reads them
+  there, so a run is judged by the budgets it ran with. Run the lane again after changing one.
+- A budget for an operation the run did not send (left out for this actor, excluded) stops the gate
+  with exit 2, because it would otherwise read as kept. The lane warns about it before it starts.
+- `min_samples` counts the requests of the whole run. Every operation gets the same share of them, so
+  divide it by the number of operations to know how many a budget rests on.
+
+Set a budget from measured runs, with room for a slower machine: it is a limit for that operation,
+not a record of its best time.
 
 The lane sends only reads, but it is still a load: point it at local containers or an environment
 meant for it, never at a shared or production one.

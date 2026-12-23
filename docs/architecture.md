@@ -405,8 +405,8 @@ flowchart LR
   examples, defaults or enums, and every operation it leaves out printed with its reason.
 - **Each pack sets its own policy.** `dast-rules.tsv` sets each ZAP rule to IGNORE, WARN or FAIL,
   `dast-exclude.txt` keeps URLs out of a scan, `dast-false-positives.tsv` filters alerts shown to
-  be false, `dast-params.json` gives the values ZAP sends for parameters, and `perf.json` gives parameter values and keeps out operations that reset data or
-  expose secrets. Every file is optional: the VAmPI pack has the DAST files and `perf.json`; the
+  be false, `dast-params.json` gives the values ZAP sends for parameters, and `perf.json` gives parameter values, keeps out operations that reset data or
+  expose secrets, and sets the latency budget of an operation. Every file is optional: the VAmPI pack has the DAST files and `perf.json`; the
   Petstore has `dast-false-positives.tsv`, `perf.json` and the differential lane's `diff.json`; the
   Keycloak pack has the DAST files, `dast-params.json` and `perf.json`.
 - **The pack's credential goes along.** Both lanes send the credential of one of the pack's actors,
@@ -418,7 +418,8 @@ flowchart LR
   itself: an alert of a FAIL rule, an API that stopped answering during a scan, a request that
   answered an unexpected status, a difference the pack has not accepted. Counts and
   percentiles are judged once, by the quality gate's strategies in `scripts/quality-gate.mjs`, with
-  the thresholds in qa-config `quality_gate`.
+  the thresholds in qa-config `quality_gate` and each operation's [budget](quality-gates.md#latency-budgets)
+  in `perf.json`, which the lane hands over in its plan.
 - **Two deployments, compared.** The differential lane (`npm run lanes:diff`) sends the
   performance lane's `GET` plan to two qa-config environments of a pack and compares the answers
   with the bucket model of `scripts/lib/state-compare.mjs`, the code `helpers/state-compare.ts`
@@ -530,7 +531,7 @@ Each pattern below is in the code today; the path is where to read it.
 | Adapter with a shared contract test: test management | `scripts/tm/adapter.mjs`, `scripts/tm/adapters/`, `scripts/tm/contract.mjs` | One neutral interface and manifest; a new tool is one adapter that passes the same contract ([ADR 0004](adr/0004-test-management-adapters.md)). |
 | Adapter with a shared contract test: trackers | `scripts/tracker/adapters/`, `scripts/tracker/contract.mjs` | GitHub, Jira and the local store behave the same behind one interface. |
 | Read-back after every write | `verifiedTracker` in `scripts/tracker/tracker.mjs` (a decorator over any tracker adapter), `assertReadBack` in `scripts/tm/adapter.mjs` | A write that says it worked is checked against what the tool now holds. |
-| Strategy: quality-gate checks | `STRATEGIES` in `scripts/quality-gate.mjs` | Each metric reads and judges its own source; the worst verdict wins. A check can read more than one format: `p95_latency` takes a k6 summary or Allure results. |
+| Strategy: quality-gate checks | `STRATEGIES` in `scripts/quality-gate.mjs` | Each metric reads and judges its own source; the worst verdict wins. A check can read more than one format: `p95_latency` takes a k6 summary, with the budgets of its plan, or Allure results. |
 | Tools pinned in containers | the `zap`, `k6` and `petstore-reference` services in `docker-compose.yml`, behind profiles ([ADR 0010](adr/0010-container-lanes.md)) | A scanner, a load tool or a reference deployment has one version, pinned by digest, and nothing to install on a machine or a CI runner. |
 | Address translation for containerised tools | `reachableBase` in `scripts/lib/container.mjs`, used by `scripts/dast-lane.mjs` and `scripts/perf-lane.mjs` | A base URL that works on the host is rewritten once, the same way for every tool, and printed. |
 | Exact self-tests for linters | `scripts/lib/lint.mjs`, `scripts/__fixtures__/` | A linter passes only when it reports exactly the marked lines, so missed defects and false alarms both fail. |

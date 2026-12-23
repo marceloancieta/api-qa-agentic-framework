@@ -274,7 +274,12 @@ test("the actor's auth comes from the pack's entry; --base sends none; an unknow
 // The pack's file
 
 test("a pack without perf.json has empty settings; a pack's file is read as written", () => {
-  assert.deepEqual(readPackFile('plain', FIXTURES), { params: {}, anonymous: {}, exclude: {} });
+  assert.deepEqual(readPackFile('plain', FIXTURES), {
+    params: {},
+    anonymous: {},
+    exclude: {},
+    budgets: {},
+  });
   const demo = readPackFile('demo', FIXTURES);
   assert.deepEqual(demo.params, { id: 7, tag: ['a', 'b'], username: 'a b' });
   assert.deepEqual(demo.exclude, { 'GET /reset': 'it resets the data' });
@@ -305,6 +310,38 @@ test('a perf.json with an unknown key, a bad value or no reason is refused with 
         /params\.id must be a string, number, boolean or a list of them/,
         /params\.list must be/,
         /anonymous\["GET \/x"\] must give its reason as text/,
+      ].every((pattern) => pattern.test(error.message)),
+  );
+});
+
+test('a budget needs a positive fail limit and a review limit that is not above it', (t) => {
+  const root = scratchRoot(t);
+  const file = join(root, 'services', 'plain', 'perf.json');
+  const read = (budgets) => {
+    writeFileSync(file, JSON.stringify({ budgets }));
+    return readPackFile('plain', root).budgets;
+  };
+  const good = {
+    'GET /a': { fail_above_ms: 50 },
+    'GET /b': { fail_above_ms: 50, review_above_ms: 50 },
+  };
+  assert.deepEqual(read(good), good);
+  assert.throws(() => read([]), /"budgets" must be an object/);
+  assert.throws(
+    () =>
+      read({
+        'GET /a': 50,
+        'GET /b': { review_above_ms: 10 },
+        'GET /c': { fail_above_ms: 0, p95: 1 },
+        'GET /d': { fail_above_ms: 10, review_above_ms: 20 },
+      }),
+    (error) =>
+      [
+        /budgets\["GET \/a"\] must be an object/,
+        /budgets\["GET \/b"\]\.fail_above_ms must be a number/,
+        /budgets\["GET \/c"\]\.fail_above_ms must be a number/,
+        /budgets\["GET \/c"\] has an unknown key "p95"/,
+        /budgets\["GET \/d"\]\.review_above_ms must be <= fail_above_ms/,
       ].every((pattern) => pattern.test(error.message)),
   );
 });
@@ -546,6 +583,29 @@ test('the lane writes the plan with the address k6 reaches, runs k6 and passes',
   assert.match(output, /120 requests, p95 42\.5 ms/);
   assert.match(output, /summary in reports\/perf\/demo\.json/);
   assert.match(output, /passed \(every request answered its expected status\)/);
+});
+
+test('budgets travel in the plan; one the run does not send is announced, a stale one refused', async (t) => {
+  const withBudgets = (budgets) => {
+    const root = scratchRoot(t);
+    const file = join(root, 'services', 'demo', 'perf.json');
+    const pack = JSON.parse(readFileSync(file, 'utf8'));
+    writeFileSync(file, JSON.stringify({ ...pack, budgets }));
+    return root;
+  };
+  const budgets = { 'GET /items': { fail_above_ms: 50 }, 'GET /reset': { fail_above_ms: 50 } };
+  const { code, root, output } = await lane(t, DEMO, fakeRunner({ summary: passingSummary() }), {
+    root: withBudgets(budgets),
+  });
+  assert.equal(code, 0, 'the gate judges budgets, not the lane');
+  const plan = JSON.parse(readFileSync(join(root, 'reports', 'perf', 'demo-plan.json'), 'utf8'));
+  assert.deepEqual(plan.budgets, budgets);
+  assert.match(output, /budgets for operations this run does not send: GET \/reset;/);
+  const stale = withBudgets({ 'GET /gone': { fail_above_ms: 50 } });
+  await assert.rejects(
+    lane(t, DEMO, fakeRunner(), { root: stale }),
+    /not GET operations of the contract: budgets\["GET \/gone"\]/,
+  );
 });
 
 test('a remote base is used as it is, without asking compose', async (t) => {
