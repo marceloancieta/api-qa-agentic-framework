@@ -419,7 +419,7 @@ flowchart LR
   answered an unexpected status, a difference the pack has not accepted. Counts and
   percentiles are judged once, by the quality gate's strategies in `scripts/quality-gate.mjs`, with
   the thresholds in qa-config `quality_gate` and each operation's [budget](quality-gates.md#latency-budgets)
-  in `perf.json`, which the lane hands over in its plan.
+  in `perf.json`, which the lane hands over in its plan with the previous run's p95 per operation.
 - **Two deployments, compared.** The differential lane (`npm run lanes:diff`) sends the
   performance lane's `GET` plan to two qa-config environments of a pack and compares the answers
   with the bucket model of `scripts/lib/state-compare.mjs`, the code `helpers/state-compare.ts`

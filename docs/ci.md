@@ -302,7 +302,16 @@ imports them.
 | `perf (keycloak)` | every request answers its expected status, latency unjudged as for VAmPI. It is the lane's `oauth2_client_credentials` run: the realm's tokens last 60 seconds and k6 cannot renew one, so the default 30 seconds fit and a longer `--duration` stops the lane before k6 starts |
 
 The thresholds are wide on purpose. A shared runner's latency varies from run to run, and the check
-is there to catch a regression measured in multiples, not in milliseconds. Each job uploads
+is there to catch a regression measured in multiples, not in milliseconds.
+
+The Petstore job compares its run with [the previous one](quality-gates.md#comparison-with-the-previous-run).
+It takes that run's history from the `perf-petstore-*` artifact of the last green `perf.yml` run on
+`main`, so a run that regressed never becomes the reference. An artifact lasts 14 days and the
+workflow runs weekly; the cache would not do, because GitHub deletes an entry nobody read for 7 days.
+When there is no such artifact, the step says so and the gate SKIPS the comparison. Reading it
+needs `actions: read`, the only permission this workflow adds.
+
+Each job uploads
 `reports/` as `perf-<pack>-<attempt>` (the plan, k6's summary, the quality gate's output, and the
 API log after a failure).
 

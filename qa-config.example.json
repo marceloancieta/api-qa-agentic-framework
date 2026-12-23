@@ -159,7 +159,8 @@
       "source": "reports/perf/petstore.json",
       "fail_above_ms": 500,
       "review_above_ms": 200,
-      "min_samples": 100
+      "min_samples": 100,
+      "regression": { "fail_above_pct": 1000, "review_above_pct": 50, "min_increase_ms": 20 }
     },
     "dast": {
       "source": "reports/dast/vampi.json",

@@ -46,6 +46,12 @@ function qualityGateErrors(gate) {
       `quality_gate.p95_latency.review_above_ms (${latency.review_above_ms}) must be <= fail_above_ms (${latency.fail_above_ms}): above fail is FAIL, between the two is REVIEW`,
     );
   }
+  const regression = latency?.regression;
+  if (regression?.review_above_pct > regression?.fail_above_pct) {
+    errors.push(
+      `quality_gate.p95_latency.regression.review_above_pct (${regression.review_above_pct}) must be <= fail_above_pct (${regression.fail_above_pct}): above fail is FAIL, between the two is REVIEW`,
+    );
+  }
   const dast = gate.dast;
   for (const [risk, review] of Object.entries(dast?.review_above ?? {})) {
     const fail = dast.fail_above?.[risk];

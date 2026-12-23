@@ -327,6 +327,73 @@ test('p95-latency judges each budgeted operation on its own p95, and the worst v
   assert.equal(few.verdict, 'SKIPPED', 'too few requests to judge anything');
 });
 
+const RAN = { pack: 'shop', environment: 'local', base: 'http://shop', load: { rate: 20 } };
+
+/** The k6 fixture as the run after `previous` (p95 by operation), or after none with null. */
+function compared(t, previous, { regression, ran = {}, ...settings } = {}) {
+  const source = join(scratch(t), 'shop.json');
+  writeFileSync(source, readFileSync(join(FIX, 'k6-summary.json')));
+  const operations = Object.entries(previous ?? {}).map(([name, p95]) => ({ name, count: 9, p95 }));
+  const before = previous && { ...RAN, actor: 'default', finishedAt: 'T0', operations, ...ran };
+  const plan = { ...RAN, auth: { actor: 'default' }, budgets: {}, previous: before };
+  writeFileSync(planOf(source), JSON.stringify(plan));
+  const limits = regression ?? { fail_above_pct: 100, review_above_pct: 50 };
+  return k6({ source, fail_above_ms: 100, regression: limits, ...settings });
+}
+
+test('p95-latency compares each operation with the previous run, by share and by a minimum in ms', (t) => {
+  const slower = compared(t, { 'GET /items': 10, 'GET /items/{id}': 30 });
+  assert.equal(slower.verdict, 'FAIL', 'under every limit, and still twice as slow');
+  assert.equal(
+    slower.detail.split('; ').at(-1),
+    '2 of 2 operation(s) slower than the previous run (T0): GET /items/{id} p95 30 -> 61.5 ms, ' +
+      '+105% (FAIL), GET /items p95 10 -> 15.75 ms, +57.5% (REVIEW)',
+  );
+  assert.deepEqual(slower.regression.operations[1], {
+    name: 'GET /items',
+    previous: 10,
+    p95: 15.75,
+    change_pct: 57.5,
+    verdict: 'REVIEW',
+  });
+
+  const floor = { fail_above_pct: 100, review_above_pct: 50, min_increase_ms: 5.75 };
+  const noise = compared(t, { 'GET /items': 10 }, { regression: floor });
+  assert.equal(noise.verdict, 'PASS', 'a rise of exactly the minimum does not count');
+  assert.match(noise.detail, /0 of 1 operation\(s\) slower .*; not in it: GET \/items\/\{id\}$/);
+
+  const faster = compared(t, { 'GET /items': 900, 'GET /items/{id}': 900 });
+  assert.equal(faster.verdict, 'PASS', 'a faster operation is no regression');
+  assert.equal(compared(t, { 'GET /items': 7.875 }).verdict, 'REVIEW', 'exactly the fail share');
+  const slow = compared(t, { 'GET /items': 15 }, { fail_above_ms: 42 });
+  assert.equal(slow.verdict, 'FAIL', 'the overall limit still counts');
+});
+
+test('with nothing comparable the regression is SKIPPED with its reason, never PASS', (t) => {
+  const reasonOf = (result) => {
+    assert.equal(result.regression.verdict, 'SKIPPED');
+    assert.match(result.detail, /; regression SKIPPED: /);
+    assert.equal(result.verdict, 'PASS', 'the other limits still decide');
+    return result.regression.detail;
+  };
+  const items = { 'GET /items': 1 };
+  assert.match(reasonOf(compared(t, null)), /^no previous run of this pack and environment$/);
+  assert.match(reasonOf(compared(t, { 'GET /gone': 1 })), /measured none of these operations/);
+  for (const [ran, what] of [
+    [{ environment: 'staging' }, 'environment'],
+    [{ base: 'http://other' }, 'base URL'],
+    [{ load: { rate: 5 } }, 'load'],
+    [{ actor: 'admin', pack: 'x' }, 'pack, actor'],
+  ]) {
+    assert.equal(reasonOf(compared(t, items, { ran })), `the previous run had another ${what}`);
+  }
+  const alone = k6({ fail_above_ms: 100, regression: { fail_above_pct: 1 } });
+  assert.match(reasonOf(alone), /^no plan next to the summary$/);
+  const broken = compared(t, items, { ran: { operations: 'none' } });
+  assert.equal(broken.verdict, 'FAIL');
+  assert.match(broken.detail, /invalid input: the "previous" run in the plan is not a run record/);
+});
+
 test('a budget for an operation the lane did not send stops the gate with 2', (t) => {
   assert.throws(
     () => budgeted(t, { 'GET /orders': { fail_above_ms: 50 } }),
@@ -602,6 +669,18 @@ test('the schema rejects unknown checks, missing thresholds and out-of-range val
   assert.match(errors({ dast: { fail_above: { high: 0 } } }), /required property 'source'/);
   assert.match(errors({ dast: { source: 'z.json', fail_above: {} } }), /fewer than 1 properties/);
   assert.match(errors({ p95_latency: { fail_above_ms: 0 } }), /must be > 0/);
+  const regression = { fail_above_pct: 50, review_above_pct: 80 };
+  const lane = { format: 'k6-summary', source: 'k.json', fail_above_ms: 9 };
+  assert.match(
+    errors({ p95_latency: { fail_above_ms: 9, regression } }),
+    /p95_latency\/regression|regression/,
+    'Allure results have no operations to compare',
+  );
+  assert.equal(errors({ p95_latency: { ...lane, regression: { fail_above_pct: 50 } } }), '');
+  assert.match(
+    semanticErrors({ quality_gate: { p95_latency: { ...lane, regression } } }).join('\n'),
+    /regression\.review_above_pct \(80\) must be <= fail_above_pct \(50\)/,
+  );
   assert.match(
     errors({ p95_latency: { format: 'k6-summary', fail_above_ms: 500 } }),
     /p95_latency must have required property 'source'/,

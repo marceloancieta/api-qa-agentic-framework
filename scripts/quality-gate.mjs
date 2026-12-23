@@ -7,7 +7,8 @@
 //   p95_latency     95th percentile of latency. `format: k6-summary` reads the summary of the
 //                   performance lane (`npm run lanes:perf`): every request counts, under a steady
 //                   load. Each operation with a budget in the pack's perf.json is judged on its
-//                   own p95 too, and the worst verdict wins. The default `allure-results`
+//                   own p95 too, and with `regression` against the previous run; the
+//                   worst verdict wins. The default `allure-results`
 //                   reads API case durations from Allure start/stop times: per test case, not
 //                   per request, so a case that sends three requests counts once with its whole
 //                   duration.
@@ -298,36 +299,113 @@ export function judgeBudgets(budgets, operations) {
   });
 }
 
-/** `p95FromK6` of a summary file plus its `budgets`, read from the plan next to it. */
-function p95WithBudgets(path, minSamples) {
-  const summary = readJson(path);
-  const measured = p95FromK6(summary, minSamples);
-  if (measured.value === null) return measured;
-  const planFile = planOf(path);
-  if (!existsSync(planFile)) {
-    return {
-      ...measured,
-      detail: `${measured.detail}; no plan next to it, so no budget is judged`,
-    };
-  }
-  const plan = readJson(planFile);
-  if (!isObject(plan) || !isObject(plan.budgets ?? {})) {
-    throw new InputError(`${planFile} is not a plan of the performance lane`);
-  }
-  const budgets = judgeBudgets(plan.budgets ?? {}, k6Latency(summary).operations);
-  if (budgets.length === 0) return measured;
+/** `p95FromK6`'s note on the budgets of a run: how many were kept, and each that was not. */
+function budgetNote(budgets) {
   const missed = budgets.filter((budget) => budget.verdict !== 'PASS');
   const listed = missed.map((b) => {
     const limit = b.verdict === 'FAIL' ? b.fail_above_ms : b.review_above_ms;
     return `${b.name} p95 ${b.p95} ms is above ${limit} ms (${b.verdict})`;
   });
+  return (
+    `${budgets.length - missed.length}/${budgets.length} operation budget(s) kept` +
+    (listed.length > 0 ? `: ${listed.join(', ')}` : '')
+  );
+}
+
+/** Why two runs cannot be compared, or null: they must differ in nothing but the time. */
+function incomparable(plan, previous) {
+  const sides = [
+    ['pack', plan.pack, previous.pack],
+    ['environment', plan.environment, previous.environment],
+    ['base URL', plan.base, previous.base],
+    ['load', plan.load, previous.load],
+    ['actor', plan.auth?.actor, previous.actor],
+  ];
+  const load = (value) => pick(isObject(value) ? value : {}, ['rate', 'duration', 'vus']);
+  const text = (value) => JSON.stringify(isObject(value) ? load(value) : (value ?? null));
+  const different = sides.filter(([, now, before]) => text(now) !== text(before));
+  if (different.length === 0) return null;
+  return `the previous run had another ${different.map(([name]) => name).join(', ')}`;
+}
+
+/**
+ * Each operation's p95 against the previous run in the plan (GATE-38): `{ verdict, detail,
+ * operations }`, with `operations` as `{ name, previous, p95, change_pct, verdict }`. An operation
+ * got slower when its p95 rose by more than the percentage and by more than `min_increase_ms`: on
+ * an API that answers in 2 ms, noise alone moves a p95 by half. With nothing to compare the verdict
+ * is SKIPPED with the reason, never PASS.
+ */
+export function judgeRegression(plan, operations, settings) {
+  const skipped = (reason) => ({ verdict: 'SKIPPED', detail: reason, operations: [] });
+  if (!plan) return skipped('no plan next to the summary');
+  const { previous } = plan;
+  if (!previous) return skipped('no previous run of this pack and environment');
+  if (!isObject(previous) || !Array.isArray(previous.operations)) {
+    throw new InputError('the "previous" run in the plan is not a run record');
+  }
+  const reason = incomparable(plan, previous);
+  if (reason) return skipped(reason);
+  const before = new Map(
+    previous.operations
+      .filter((operation) => Number.isFinite(operation?.p95) && operation.p95 > 0)
+      .map((operation) => [operation.name, operation.p95]),
+  );
+  const shared = operations.filter((o) => o.count > 0 && before.has(o.name));
+  if (shared.length === 0) return skipped('the previous run measured none of these operations');
+  const { fail_above_pct: fail, review_above_pct: review, min_increase_ms: floor = 0 } = settings;
+  const judged = shared.map(({ name, p95 }) => {
+    const old = before.get(name);
+    const change = ((p95 - old) / old) * 100;
+    const verdict = p95 - old > floor ? judgeAbove(change, fail, review) : 'PASS';
+    return { name, previous: round(old), p95: round(p95), change_pct: round(change), verdict };
+  });
+  const slower = judged
+    .filter((o) => o.verdict !== 'PASS')
+    .map((o) => `${o.name} p95 ${o.previous} -> ${o.p95} ms, +${o.change_pct}% (${o.verdict})`);
+  const added = operations.filter((o) => o.count > 0 && !before.has(o.name)).map((o) => o.name);
   return {
-    ...measured,
-    budgets,
+    verdict: worst(judged.map((o) => o.verdict)),
     detail:
-      `${measured.detail}; ${budgets.length - missed.length}/${budgets.length} operation ` +
-      `budget(s) kept${listed.length > 0 ? `: ${listed.join(', ')}` : ''}`,
+      `${slower.length} of ${judged.length} operation(s) slower than the previous run` +
+      (previous.finishedAt ? ` (${previous.finishedAt})` : '') +
+      (slower.length > 0 ? `: ${slower.join(', ')}` : '') +
+      (added.length > 0 ? `; not in it: ${added.join(', ')}` : ''),
+    operations: judged,
   };
+}
+
+/**
+ * `p95FromK6` of a summary the performance lane wrote, plus what the plan next to it adds: the
+ * operations' `budgets`, and the `regression` against the previous run when the check asks for it.
+ */
+function p95FromLane(path, settings) {
+  const summary = readJson(path);
+  const measured = p95FromK6(summary, settings.min_samples ?? 5);
+  if (measured.value === null) return measured;
+  const { operations } = k6Latency(summary);
+  const planFile = planOf(path);
+  const plan = existsSync(planFile) ? readJson(planFile) : null;
+  if (plan !== null && (!isObject(plan) || !isObject(plan.budgets ?? {}))) {
+    throw new InputError(`${planFile} is not a plan of the performance lane`);
+  }
+  const notes = [measured.detail];
+  const result = { ...measured };
+  const budgets = plan ? judgeBudgets(plan.budgets ?? {}, operations) : [];
+  if (!plan) notes.push('no plan next to it, so no budget is judged');
+  if (budgets.length > 0) {
+    result.budgets = budgets;
+    notes.push(budgetNote(budgets));
+  }
+  if (settings.regression) {
+    const regression = judgeRegression(plan, operations, settings.regression);
+    result.regression = regression;
+    notes.push(
+      regression.verdict === 'SKIPPED'
+        ? `regression SKIPPED: ${regression.detail}`
+        : regression.detail,
+    );
+  }
+  return { ...result, detail: notes.join('; ') };
 }
 
 /** Alert counts per risk of a ZAP-style JSON report: `site` (array or object) with `alerts`. */
@@ -447,15 +525,17 @@ export const STRATEGIES = {
       ((settings.format ?? 'allure-results') === 'allure-results' ? 'allure-results' : undefined),
     sourceHint:
       'run the API lane first (it writes allure-results), or the performance lane for k6-summary',
-    threshold: (settings) => pick(settings, ['fail_above_ms', 'review_above_ms', 'min_samples']),
+    threshold: (settings) =>
+      pick(settings, ['fail_above_ms', 'review_above_ms', 'min_samples', 'regression']),
     measure: (path, settings) =>
       (settings.format ?? 'allure-results') === 'k6-summary'
-        ? p95WithBudgets(path, settings.min_samples ?? 5)
+        ? p95FromLane(path, settings)
         : p95FromAllure(readAllureResults(path), settings.min_samples ?? 5),
-    judge: (value, settings, { budgets = [] }) =>
+    judge: (value, settings, { budgets = [], regression }) =>
       worst([
         judgeAbove(value, settings.fail_above_ms, settings.review_above_ms),
         ...budgets.map((budget) => budget.verdict),
+        ...(regression ? [regression.verdict] : []),
       ]),
   },
   dast: {
@@ -478,8 +558,8 @@ export const STRATEGIES = {
 };
 
 /**
- * Run one strategy: `{ check, verdict, value, threshold, detail, source }`, with `budgets` when the
- * source has them. Throws only for a budget the run cannot judge (`judgeBudgets`). A measure
+ * Run one strategy: `{ check, verdict, value, threshold, detail, source }`, with `budgets` and
+ * `regression` when it judged them. Throws only for a budget the run cannot judge (`judgeBudgets`). A measure
  * returns `value: null` only when it has fewer samples than `min_samples`; like a missing source,
  * that is SKIPPED, or FAIL when the check is required.
  */
@@ -495,14 +575,21 @@ export function runCheck(strategy, settings, { cwd = process.cwd(), env = proces
   }
   try {
     const measured = strategy.measure(resolve(cwd, configured), settings);
-    const { value, detail, budgets } = measured;
+    const { value, detail, budgets, regression } = measured;
     if (value === null) {
       return settings.required
         ? { ...base, verdict: 'FAIL', detail: `${detail} and the check is required` }
         : { ...base, verdict: 'SKIPPED', detail };
     }
     const verdict = strategy.judge(value, settings, measured);
-    return { ...base, value, verdict, detail, ...(budgets ? { budgets } : {}) };
+    return {
+      ...base,
+      value,
+      verdict,
+      detail,
+      ...(budgets ? { budgets } : {}),
+      ...(regression ? { regression } : {}),
+    };
   } catch (error) {
     if (!(error instanceof InputError)) throw error;
     return { ...base, verdict: 'FAIL', detail: `invalid input: ${error.message}` };
