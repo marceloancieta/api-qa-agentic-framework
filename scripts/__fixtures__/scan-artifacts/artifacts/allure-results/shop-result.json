@@ -1,0 +1,21 @@
+{
+  "name": "an exchange whose evidence kept the credential",
+  "request": {
+    "header": "X-Api-Key: {{value:FX_SHOP_KEY}}", "marker": "expect-finding: credential-value, credential-pattern",
+    "query": "?api_key={{url:FX_SHOP_KEY}}", "marker": "expect-finding: credential-value",
+    "body": "{\"secret\":\"{{json:FX_CLIENT_SECRET}}\"}", "marker": "expect-finding: credential-value",
+    "authorization": "Basic {{basic:FX_VIEWER_USER,FX_VIEWER_PASSWORD}}", "marker": "expect-finding: credential-value",
+    "token": "{{jwt}}", "marker": "expect-finding: credential-pattern"
+  },
+  "lookAlikes": {
+    "masked": "X-Api-Key: ***",
+    "maskedBearer": "Authorization: Bearer ***",
+    "variableName": "the key comes from FX_SHOP_KEY",
+    "userName": "{{value:FX_VIEWER_USER}}",
+    "clientId": "client_id={{value:FX_CLIENT_ID}}",
+    "prefixOnly": "Fx-fx_shop_key",
+    "tooShortToScan": "{{value:FX_TINY_TOKEN}}",
+    "prose": "a bearer token is required",
+    "publishedExample": "{{jwt:published-example}}"
+  }
+}

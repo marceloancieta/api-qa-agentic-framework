@@ -11,7 +11,7 @@ A comment that restates one of these is noise; when one fails, CI already says s
   run by the pre-push hook and by the CI workflow: ESLint, Prettier and TypeScript; qa-config against
   its schema; the hook and script test suites (including `scripts/__tests__/agent-guide.test.mjs`
   for the agents' tools); contract digest, probe matrix, value sets and decision tables current; coverage status of
-  every registry; unit tests; the denylist scanner's self-test.
+  every registry; unit tests; the denylist scanner's self-test; the artifact scan's self-test.
 - **The four linters**, whose header comments are the exact list of rules and shapes:
   `scripts/lint-harness.mjs` (how a spec drives the runner, tags, destructive isolation),
   `scripts/lint-suite.mjs` (real identifiers in specs, registries and `docs/`),
@@ -26,8 +26,9 @@ A comment that restates one of these is noise; when one fails, CI already says s
 - **The pull-request title**: the `title` job of `.github/workflows/ci.yml` runs
   `scripts/commit-title.mjs` on every pull request's title.
 - **The end-to-end jobs** of `.github/workflows/ci.yml`: each pack's suite, the Petstore's
-  destructive lane and the quality gate, and the check that the VAmPI authorization matrix detects
-  the vulnerable mode; and the DAST, performance and differential workflows (`dast.yml`,
+  destructive lane and the quality gate, the check that the VAmPI authorization matrix detects
+  the vulnerable mode, and `npm run scan:artifacts` on what each job reports and uploads (a
+  credential in the results, traces or reports fails the job and skips the upload); and the DAST, performance and differential workflows (`dast.yml`,
   `perf.yml`, `diff.yml`) on pull requests that touch them.
 - **`.github/workflows/codeql.yml`**: CodeQL `security-extended` queries on the JavaScript and
   TypeScript code.

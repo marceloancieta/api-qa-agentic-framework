@@ -199,3 +199,25 @@ test('malformed payload is blocked (the guard must not be bypassable)', async ()
   const r = await runHook('secret-guard.mjs', 'not json');
   assert.equal(r.verdict, 'block');
 });
+
+test('credentialMatches gives each format with its match, and names an assignment without its value', async () => {
+  const { credentialMatches } = await import('../lib/secrets.mjs');
+  const text = `a ${FAKE.jwt} b ${FAKE.jwt} and ${FAKE.tokenAssign} and ${FAKE.aws}`;
+  const found = credentialMatches(text);
+  assert.deepEqual(
+    found.map(({ what }) => what),
+    [
+      'an AWS access key id',
+      'a JSON Web Token',
+      'a JSON Web Token',
+      'a secret assignment to API_TOKEN',
+    ],
+  );
+  assert.deepEqual(
+    found.map(({ match }) => match),
+    [FAKE.aws, FAKE.jwt, FAKE.jwt, FAKE.tokenAssign.split('=')[1]],
+  );
+  for (const { what } of found) assert.equal(what.includes(FAKE.tokenAssign.split('=')[1]), false);
+  assert.deepEqual(credentialMatches(''), []);
+  assert.deepEqual(credentialMatches('API_TOKEN=your-token-here'), []);
+});

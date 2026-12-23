@@ -35,15 +35,22 @@ description: >-
 4. **Run**: `npx playwright test <selection>`, never with `--reporter` (L-23). Each selected pack's
    `preflight-<pack>` project checks its configuration and host first. Note the printed `QA_SEED`
    and run id.
-5. **Report to the tool**: `npm run tm:report -- --service <pack>`. It reuses the run id, lists the
+5. **Scan what the run left**: `npm run scan:artifacts`. It looks for the values of the selected
+   environment's credentials and for credential-shaped text in `allure-results/`,
+   `playwright-report/` (traces included) and `reports/`, and names the variable or the format,
+   never the value. A finding stops the phase: do not report the run or share its files; tell the
+   user which file holds what, and propose the fix as a change of its own, outside this run (a
+   redaction gap is a defect of the framework; a token the contract publishes as an example goes
+   in the pack's `artifact-scan-ignore.tsv`, with its reason) ([credentials in what a run publishes](../../../docs/quality-gates.md#credentials-in-what-a-run-publishes)).
+6. **Report to the tool**: `npm run tm:report -- --service <pack>`. It reuses the run id, lists the
    results it could not attribute, and closes the run even if reporting fails.
-6. **Summarize** in the user's language:
+7. **Summarize** in the user's language:
    - per case: passed, failed (with the assertion), failed as an armed known gap, or skipped with its
      reason;
    - the run link from `reports/tm/report-<provider>.json`, and the seed;
    - definitions in the tool with no matching spec, and specs with no definition;
    - data the run created and did not remove.
-7. **Follow-ups** are proposals, not actions: a design change (`qa-design`), a defect
+8. **Follow-ups** are proposals, not actions: a design change (`qa-design`), a defect
    (`qa-report-bug`), a flaky case (`npm run lanes:flake`), or a known gap that started passing
    (check whether its issue is fixed before removing the arm, L-14). If `qa-publish` handed this
    run off for a results-first tool (Allure TestOps, an Allure report), return to `qa-publish`

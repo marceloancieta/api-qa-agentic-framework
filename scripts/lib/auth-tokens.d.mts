@@ -54,6 +54,7 @@ export function fetchPost(
   url: string,
   request: { data?: unknown; form?: Record<string, string>; headers?: Record<string, string> },
 ): Promise<PostAnswer>;
+export function variablesOf(auth: AuthConfig): string[];
 export function laneCredential(
   auth: AuthConfig,
   options: { baseUrl: string; env?: NodeJS.ProcessEnv; post?: Post; now?: () => number },

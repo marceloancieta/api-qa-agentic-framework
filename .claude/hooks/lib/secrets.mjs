@@ -57,6 +57,27 @@ export function findCredentials(text) {
   return [...new Set(found)];
 }
 
+/**
+ * Every known credential format in `text`, with the text that matched: `[{ what, match }]`. `what`
+ * never holds the value: a secret assignment is described by its name alone, so a caller can print
+ * it, and `match` is for the caller to compare or hash, never to print.
+ */
+export function credentialMatches(text) {
+  if (!text) return [];
+  const found = [];
+  for (const [what, re] of KNOWN_FORMATS) {
+    for (const [match] of text.matchAll(new RegExp(re.source, `${re.flags}g`))) {
+      found.push({ what, match });
+    }
+  }
+  for (const [whole, value] of text.matchAll(SECRET_ASSIGNMENT)) {
+    if (!isRealisticValue(value)) continue;
+    const name = whole.split(/[:=]/)[0].trim();
+    found.push({ what: `a secret assignment to ${name}`, match: value });
+  }
+  return found;
+}
+
 function hasNamedValue(text) {
   return NAMED_VALUES.some((re) => {
     re.lastIndex = 0;
