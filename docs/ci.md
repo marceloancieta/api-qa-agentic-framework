@@ -35,7 +35,7 @@ flowchart LR
     title["title<br/>ADR 0008 title"]
     gatesJob["gates<br/>npm run gates"]
     e2e["e2e petstore<br/>suite, destructive lane,<br/>report, coverage, quality gate"]
-    e2eVampi["e2e vampi<br/>BOLA detection on vulnerable,<br/>pack on secure, quality gate"]
+    e2eVampi["e2e vampi<br/>fault detection on both modes,<br/>pack on secure, quality gate"]
     e2eKeycloak["e2e keycloak<br/>pack with OAuth 2.0<br/>client credentials"]
     gatesJob --> e2e
     gatesJob --> e2eVampi
@@ -163,9 +163,9 @@ runner.
 |---|---|
 | Provide the VAmPI users | `VAMPI_USER_A_*` and `VAMPI_USER_B_*`, the users behind actors `user-a` and `user-b`: throwaway values per run (the pack registers them on a fresh container), passwords masked. |
 | `npm run vampi:up` | Starts both modes and creates their databases (VN-01). |
-| BOLA detection on the vulnerable mode | Runs `specs/books-authorization.spec.ts` with `QA_ENV=local-vulnerable` and passes only when TC-BOOK-02 is the one case that failed (`services/vampi/check-bola-detection.mjs`, VN-09): a matrix that stops failing there has stopped detecting the flaw. First, because every run clears `allure-results/`. |
+| `npm run lanes:faults -- --service vampi` | The [fault-detection lane](quality-gates.md#fault-detection-lane): the pack on both modes. The cases of `services/vampi/faults.json` must fail on the vulnerable one and pass on the secure one, and no other case may fail (VN-09): an authorization matrix that stops failing there has stopped detecting the flaw. First, because every run clears `allure-results/`. |
 | `npx playwright test --project=api-vampi` | The pack on the secure mode, after `preflight-vampi`. |
-| `npm run coverage:status`, `npm run quality:gate`, the Allure report | As in `e2e`, on the secure-mode run. The run is not reported to the test-management tool; only the Petstore's is. |
+| `npm run coverage:status`, `npm run quality:gate`, the Allure report | As in `e2e`, on the secure-mode run; the gate also judges the lane's report (`fault_detection`). The run is not reported to the test-management tool; only the Petstore's is. |
 | `npm run scan:artifacts` | As in `e2e`, last before the upload, which it skips with a finding. |
 
 ### `e2e-keycloak`
@@ -406,7 +406,7 @@ workflows below do not scan theirs yet.
 | Artifact | Holds |
 |---|---|
 | `e2e-reports-<attempt>` | `reports/allure-report/index.html` (the Allure report of the run, one file that opens from disk), `allure-results/` (the run, with redacted evidence), `playwright-report/` (the HTML report of the last Playwright process, which is the last destructive case: every process rewrites it), `reports/` (the quality gate's JSON and Markdown, `reports/tm/`, and the Petstore log after a failure) |
-| `e2e-vampi-reports-<attempt>` | the same for the VAmPI job, plus `reports/vampi-vulnerable.json` (the vulnerable-mode run the detection reads) and the VAmPI log after a failure |
+| `e2e-vampi-reports-<attempt>` | the same for the VAmPI job, plus `reports/faults/vampi.json` (the verdict of each declared fault) and the VAmPI log after a failure |
 | `e2e-keycloak-reports-<attempt>` | `allure-results/`, `playwright-report/` and `reports/` of the Keycloak job, with the Keycloak log after a failure |
 | `drift-reports-<attempt>` | `reports/drift/` (digest report and lane tables), `reports/allure-report/index.html`, the Allure and Playwright output of the last lane run, and the Petstore log after a failure |
 | `drift-vampi-reports-<attempt>` | the same for the VAmPI job, with the VAmPI log after a failure |
@@ -492,7 +492,7 @@ under `act` as a defect, repeat the suite with `npm run lanes:flake`.
 `drift.yml` for the same reasons, as declarative pipelines; the VAmPI stage differs (below). The
 Keycloak stage generates the realm's client secrets per build, as `e2e (keycloak)` does.
 
-Two kinds of check stay in GitHub Actions. The VAmPI BOLA detection proves that the authorization
+Two kinds of check stay in GitHub Actions. The VAmPI fault-detection lane proves that the authorization
 matrix still catches the vulnerable mode's flaw, a property of the specs that only a change to them
 can break, so it runs on the pull request that changes them, before the merge; the Jenkins build of
 `main` would repeat it on code that already passed it. The DAST, performance and differential lanes
@@ -502,7 +502,7 @@ and reference deployments, and the Jenkins pipelines are the counterparts of `ci
 
 | File | Trigger | Stages |
 |---|---|---|
-| `Jenkinsfile` | the job's own triggers (a webhook, SCM polling or a schedule, [below](#scheduled-builds)) | Node, Install, Gates, `e2e (petstore)`, `e2e (vampi)` (the secure-mode suite only, without the BOLA detection), `e2e (keycloak)`. The last two run after the test-management report, coverage and quality gate of the Petstore stage, so a failure of either fails the build and their results join the archived report, but neither the quality gate nor the test-management report covers them |
+| `Jenkinsfile` | the job's own triggers (a webhook, SCM polling or a schedule, [below](#scheduled-builds)) | Node, Install, Gates, `e2e (petstore)`, `e2e (vampi)` (the secure-mode suite only, without the fault-detection lane), `e2e (keycloak)`. The last two run after the test-management report, coverage and quality gate of the Petstore stage, so a failure of either fails the build and their results join the archived report, but neither the quality gate nor the test-management report covers them |
 | `Jenkinsfile.drift` | `cron('H 5 * * *')` | Node, Install, `Drift (petstore)`, `Drift (vampi)`, `Drift (keycloak)`: the jobs of [`drift.yml`](#driftyml), one stage each. A stage that fails marks itself and the build failed and the next stage still runs; each writes its reports as `reports/drift/<pack>-<step>.txt` |
 
 **Agent.** Any agent with git, Node at the major version in `.nvmrc` on the `PATH` with its own npm

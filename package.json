@@ -69,6 +69,7 @@
     "lanes:dast": "node scripts/dast-lane.mjs",
     "lanes:perf": "node scripts/perf-lane.mjs",
     "lanes:diff": "node scripts/diff-lane.mjs",
+    "lanes:faults": "node scripts/fault-lane.mjs",
     "quality:gate": "node scripts/quality-gate.mjs --summary reports/quality-gate.md",
     "mutation": "stryker run",
     "mutation:dry-run": "stryker run --dryRunOnly",

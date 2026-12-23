@@ -346,7 +346,8 @@ Notes on the steps:
 A normal run proves what the cases assert. Lanes answer other questions about the same pack, and
 the quality gate turns their outputs into one verdict. The Playwright lanes (known gaps, published
 cases, flakiness, destructive cases) select and repeat specs. Two more run tools that are not
-Playwright, and a third compares two deployments. [Quality gates](quality-gates.md#lanes) owns what
+Playwright, a third compares two deployments, and the fault-detection lane runs a
+pack's specs on a faulty and a sound version of its API. [Quality gates](quality-gates.md#lanes) owns what
 each lane does and how it exits; [ADR 0010](adr/0010-container-lanes.md) records why the tools run
 in containers and why the gate, not the lane, judges thresholds.
 
@@ -382,6 +383,7 @@ flowchart LR
   k6Summary["reports/perf/pack.json"]
   allure["allure-results/"]
   mutation["Stryker report"]
+  faults["reports/faults/pack.json"]
   gate["npm run quality:gate<br/>one strategy per check"]
 
   zap --> zapReport
@@ -390,6 +392,7 @@ flowchart LR
   k6Summary -->|p95_latency| gate
   zapReport -->|dast| gate
   mutation -->|mutation_score| gate
+  faults -->|fault_detection| gate
   gate --> verdict["reports/quality-gate.json<br/>and a Markdown summary"]
 ```
 
@@ -420,6 +423,9 @@ flowchart LR
   percentiles are judged once, by the quality gate's strategies in `scripts/quality-gate.mjs`, with
   the thresholds in qa-config `quality_gate` and each operation's [budget](quality-gates.md#latency-budgets)
   in `perf.json`, which the lane hands over in its plan with the previous run's p95 per operation.
+- **A faulty version, detected.** `npm run lanes:faults` runs the pack on the two environments its
+  `faults.json` names and checks that the declared cases tell them apart; `fault_detection` judges the
+  share detected.
 - **Two deployments, compared.** The differential lane (`npm run lanes:diff`) sends the
   performance lane's `GET` plan to two qa-config environments of a pack and compares the answers
   with the bucket model of `scripts/lib/state-compare.mjs`, the code `helpers/state-compare.ts`
@@ -522,6 +528,7 @@ Each pattern below is in the code today; the path is where to read it.
 | Error envelope catalog | `helpers/error-envelope.ts`, `services/petstore/error-envelopes.json` | Error shapes are declared once per API and checked on every negative case. |
 | Stable case identity | `caseIdentity` in `helpers/case-meta.ts` | Results follow the designed case id, not the file or the title, so refactors do not orphan history. |
 | Known-gap arming | `knownGap` in `helpers/case-meta.ts`, `scripts/known-gap-lane.mjs` | A known defect keeps its case red on purpose, linked to its issue, and a gap that starts passing is reported. |
+| Fault detection on a paired version | `scripts/fault-lane.mjs`, `services/vampi/faults.json` | The same specs run on a faulty and a sound version, so a suite that stopped seeing a fault turns red instead of staying green. |
 | Load plan generated from the contract | `derivePlan` in `scripts/perf-lane.mjs`, `scripts/k6/smoke.js` | The k6 script stays fixed and the operations it sends come from the contract, so a new `GET` is measured without editing a script, and every operation left out says why. |
 
 **Integration and process**

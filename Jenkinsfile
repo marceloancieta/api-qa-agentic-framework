@@ -159,8 +159,8 @@ pipeline {
     }
 
     // The second pack (CI-08) on VAmPI's secure mode. Its results join the Petstore run above
-    // (QA_KEEP_RESULTS), so the archived report covers both packs. The BOLA detection on the
-    // vulnerable mode runs in the GitHub workflow.
+    // (QA_KEEP_RESULTS), so the archived report covers both packs. The fault-detection lane,
+    // which needs the vulnerable mode, runs in the GitHub workflow.
     stage('e2e (vampi)') {
       steps {
         script {

@@ -59,13 +59,16 @@ matrix, and `traceability:write` writes it to `docs/traceability/<pack>.md`.
 | `npm run lanes:dast -- --service <pack>` | An OWASP ZAP API scan of the pack (FUT-01): the OpenAPI document is fetched from the pack's `spec_url` (at most 16 MiB; a larger one stops the lane with 2), ZAP (the `zap` compose service, pinned by digest, profile `dast`, started with `-silent` so a scan neither downloads add-ons nor calls ZAP's online services, and runs only the rules the image holds) attacks the pack's base URL, injecting into the query, the body and the URL path, and writes `reports/dast/<pack>.json` and `.html` for the quality gate's `dast` check. The pack's policy is `services/<pack>/dast-rules.tsv` (ZAP's IGNORE, WARN and FAIL per rule) and `services/<pack>/dast-exclude.txt` (URLs a scan must not call: ZAP skips them in the spider and the active scan, and the lane removes the matching paths from the definition, because ZAP's import sends every operation once whatever the exclusions say), and `services/<pack>/dast-false-positives.tsv` (alerts the pack has shown to be false, each rule and URL with the evidence: ZAP marks them False Positive, so neither its exit nor the report the quality gate counts includes them, and the lane lists them), and `services/<pack>/dast-params.json` (values by parameter name, which the lane sets as the examples of the definition it saves; ZAP otherwise sends a parameter's own name, such as a realm called `realm`, and a name no parameter has stops the lane with 2). Exit 1 means an alert of a FAIL rule. An active scan writes to the API, so the lane scans only where the pack's entry has `allow_writes: true`, with the pack's `workers` (service.json) as ZAP's threads per host when it sets them, and runs the entry's `recovery` after the scan (for the Petstore, a container restart); a recovery that fails ends the lane with 2. The header of `scripts/dast-lane.mjs` has the details. |
 | `npm run lanes:perf -- --service <pack>` | A performance smoke of the pack (FUT-02), described [below](#performance-lane). k6 (the `k6` compose service, pinned by digest, profile `perf`) sends the pack's GET operations at a steady rate and writes `reports/perf/<pack>.json` for the quality gate's `p95_latency` check. Exit 1 means a request answered something other than the success status its operation declares. |
 | `npm run lanes:diff -- --service <pack> --reference <env>` | A differential comparison of two deployments of the pack (FUT-06), described [below](#differential-lane): the same read-only requests to a reference and a candidate environment, every difference in status, media type, body or contract reported, and those the pack accepted in `services/<pack>/diff.json` told apart. |
+| `npm run lanes:faults -- --service <pack>` | The pack's suite on a faulty and on a sound version of the same API (FUT-17), described [below](#fault-detection-lane): the cases `services/<pack>/faults.json` names must fail on the first and pass on the second. Writes `reports/faults/<pack>.json` for the quality gate's `fault_detection` check. |
 
 Every Playwright lane runs the `api-<pack>` project of every pack by default; `--service <pack>`
 scopes it to that pack's project (`npm run lanes:published -- --service petstore`). The DAST and
 performance lanes run in a container against one pack, and the differential lane compares one
-pack's deployments, so all three need `--service`.
+pack's deployments, so all three need `--service`. So does the fault-detection lane, which runs one
+pack's project on two environments.
 
-In CI the destructive lane runs after the suite on every pull request and every push to `main`, the
+In CI the destructive lane runs after the suite on every pull request and every push to `main`, and
+so does the fault-detection lane before the VAmPI suite, the
 known-gap and published lanes run daily, the DAST lane weekly and on every pull request, and the
 performance and differential lanes weekly and on pull requests that touch them
 ([continuous integration](ci.md)).
@@ -258,6 +261,38 @@ lane prints them, each with the contract note that explains it. The lane exits 1
 not accepted and for an accepted one that no longer shows up (stale: the change it describes is
 gone), 0 otherwise, and 2 when it cannot run. The report lands in `reports/diff/<out>.json`.
 
+### Fault-detection lane
+
+A green suite says that nothing it checks is broken, not that it would notice. When a pack has a
+version of its API with known faults and one without them (a deliberately vulnerable mode, a build
+with a defect put back), `npm run lanes:faults -- --service <pack>` runs the same specs on both and
+answers that. `scripts/fault-lane.mjs` has the details in its header.
+
+**What the pack declares.** `services/<pack>/faults.json`; `--list` checks it and prints it offline:
+
+| Key | Holds |
+|---|---|
+| `faulty`, `sound` | the two qa-config environments, each with an entry for the pack. `QA_ENV` is not read, and a pair that resolves to one base URL is refused |
+| `faults` | each fault: an `id`, the `fault` in words, and the `cases` that must fail on the faulty version and pass on the sound one |
+
+**What it runs.** The pack's whole project, with zero retries: the faulty version first and the sound
+one last, so `allure-results/` ends with the sound run. It replaces the results of the run before
+it, and it writes what the specs write, on both versions. `@destructive` and `@quarantine` cases
+are left out, so a fault that only such a case sees is unproven.
+
+**What it judges.** Each fault gets one verdict:
+
+- `detected`: every one of its cases failed on the faulty version and passed on the sound one;
+- `missed`: a case passed on the faulty version, so the suite does not see the fault;
+- `unproven`: a case did not pass on the sound version, or on the faulty one it was skipped, did not
+  run, timed out or is an armed known gap. None of those shows the fault.
+
+The failures no fault names are listed too: `unexpected` on the faulty version only (a fault to
+declare, or a failure of another kind), `broken` on the sound one. The lane prints the first line of
+each failure on the faulty version: read it, since a case can also fail there for a reason that is
+not the fault. Exit 0 means every fault was detected and no other case failed, 1 anything else, and 2
+that the lane could not run, which includes a preflight that failed.
+
 ## Quality gate
 
 `npm run quality:gate` evaluates the checks configured in `qa-config.quality_gate`. Every check is
@@ -269,7 +304,11 @@ optional, and each one is a separate strategy:
   of API cases (`format: allure-results`, per test case rather than per request);
 - `dast`, from a ZAP JSON report (`npm run lanes:dast`; the example reads the VAmPI secure-mode
   scan, so it is SKIPPED wherever that scan did not run);
-- `mutation_score`, from Stryker's JSON report (`npm run mutation`, below).
+- `mutation_score`, from Stryker's JSON report (`npm run mutation`, below);
+- `fault_detection`, the share of declared faults detected, from the report of the
+  [fault-detection lane](#fault-detection-lane) (the example reads the VAmPI one, so it is SKIPPED
+  wherever that lane did not run). An unproven fault counts as not detected, and an unexpected or
+  broken case makes the check REVIEW at least.
 
 Each check is PASS, REVIEW or FAIL. A missing source is SKIPPED with its reason, or FAIL when the
 check is `required`; malformed input is a FAIL with the reason. Too few samples count as no
@@ -286,9 +325,9 @@ The keys of each check, whose values qa-config holds:
 | Key | Checks | Required | Means |
 |---|---|---|---|
 | `format` | `pass_rate` (`playwright-json`, the default, or `allure-results`), `p95_latency` (`allure-results`, the default, or `k6-summary`) | no | how to read the input |
-| `source` | every check | `dast`; `p95_latency` with `format: k6-summary` | where the input is. Defaults: `pass_rate` reads `$QA_JSON_REPORT` (`playwright-json`) or `allure-results`; `p95_latency` reads `allure-results`; `mutation_score` reads `reports/mutation/mutation.json` |
+| `source` | every check | `dast`; `fault_detection`; `p95_latency` with `format: k6-summary` | where the input is. Defaults: `pass_rate` reads `$QA_JSON_REPORT` (`playwright-json`) or `allure-results`; `p95_latency` reads `allure-results`; `mutation_score` reads `reports/mutation/mutation.json` |
 | `required` | every check | no | a missing source, or fewer samples than `min_samples`, is FAIL instead of SKIPPED |
-| `fail_below_pct`, `review_below_pct` | `pass_rate`, `mutation_score` | `fail_below_pct` | FAIL or REVIEW when the percentage is strictly below the value |
+| `fail_below_pct`, `review_below_pct` | `pass_rate`, `mutation_score`, `fault_detection` | `fail_below_pct` | FAIL or REVIEW when the percentage is strictly below the value |
 | `fail_above_ms`, `review_above_ms` | `p95_latency` | `fail_above_ms` | FAIL or REVIEW when the 95th percentile is above the value |
 | `regression` | `p95_latency` with `format: k6-summary` | no | `fail_above_pct` (required), `review_above_pct` and `min_increase_ms` (default 0): FAIL or REVIEW when an operation's p95 rose by more than that since [the previous run](#comparison-with-the-previous-run) |
 | `min_samples` | `p95_latency` | no | fewest timed samples to judge (default 5): requests for `k6-summary`, API cases for `allure-results`; fewer is SKIPPED, or FAIL when `required` |

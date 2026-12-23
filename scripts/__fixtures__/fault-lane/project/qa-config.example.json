@@ -1,0 +1,9 @@
+{
+  "api": {
+    "default_environment": "sound",
+    "environments": {
+      "sound": { "packs": { "demo": { "base_url": "http://localhost:1" } } },
+      "faulty": { "packs": { "demo": { "base_url": "http://localhost:2" } } }
+    }
+  }
+}

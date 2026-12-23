@@ -273,9 +273,9 @@ jobs:
         run: npm run petstore:down
 
   # The second pack (CI-08), in a job of its own so the required `e2e (petstore)` check keeps its
-  # meaning. Both VAmPI modes run from one pinned image: the vulnerable mode first, to prove the
-  # authorization matrix still detects its flaw, then the secure mode, whose results feed the
-  # coverage, the quality gate and the report.
+  # meaning. Both VAmPI modes run from one pinned image: the fault-detection
+  # lane runs the pack on both, to prove it still detects the vulnerable mode's flaw, then the suite
+  # runs on the secure mode, whose results feed the coverage, the quality gate and the report.
   e2e-vampi:
     name: e2e (vampi)
     needs: gates
@@ -315,14 +315,10 @@ jobs:
         timeout-minutes: 5
         run: npm run vampi:up
 
-      # Exactly TC-BOOK-02 must fail on the vulnerable mode (VN-09); anything else fails the step.
-      - name: BOLA detection on the vulnerable mode
-        env:
-          QA_ENV: local-vulnerable
-          QA_JSON_REPORT: reports/vampi-vulnerable.json
-        run: |
-          npx playwright test --project=api-vampi services/vampi/specs/books-authorization.spec.ts || true
-          node services/vampi/check-bola-detection.mjs reports/vampi-vulnerable.json
+      # The cases of services/vampi/faults.json must fail on the vulnerable mode and nothing else may
+      # (FUT-17). Before the suite, because every run clears allure-results/.
+      - name: Fault detection (vulnerable and secure modes)
+        run: npm run lanes:faults -- --service vampi
 
       - name: Suite on the secure mode (preflight, then api)
         id: suite

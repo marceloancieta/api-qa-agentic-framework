@@ -1,0 +1,12 @@
+{
+  "$comment": "Fault-detection lane (scripts/fault-lane.mjs): the vulnerable mode is the faulty version, the secure mode the sound one.",
+  "faulty": "local-vulnerable",
+  "sound": "local",
+  "faults": [
+    {
+      "id": "bola-book-by-title",
+      "fault": "Any user with a token reads another user's book, its owner and its secret (OWASP API1:2023, VN-09)",
+      "cases": ["TC-BOOK-02"]
+    }
+  ]
+}

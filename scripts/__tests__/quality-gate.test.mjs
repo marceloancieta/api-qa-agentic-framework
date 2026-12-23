@@ -645,6 +645,54 @@ test('CLI: an invalid configuration is refused with exit 2 and the config-check 
   assert.match(run.stderr, /review_below_pct \(90\) must be >= fail_below_pct \(95\)/);
 });
 
+// ---- fault-detection ---------------------------------------------------------------------------
+
+const faultGate = (t, report, settings = { fail_below_pct: 100 }) => {
+  const cwd = scratch(t);
+  writeFileSync(join(cwd, 'faults.json'), JSON.stringify(report));
+  return runCheck(STRATEGIES.fault_detection, { source: 'faults.json', ...settings }, { cwd });
+};
+const faultReport = (verdicts, overrides = {}) => ({
+  faults: verdicts.map((verdict, i) => ({ id: `f${i + 1}`, verdict })),
+  unexpected: [],
+  broken: [],
+  ...overrides,
+});
+
+test('fault-detection judges the share detected; an unproven fault is not detected', (t) => {
+  const all = faultGate(t, faultReport(['detected', 'detected']));
+  assert.deepEqual([all.check, all.value, all.verdict], ['fault-detection', 100, 'PASS']);
+  const some = faultReport(['detected', 'missed', 'unproven', 'detected']);
+  const half = faultGate(t, some);
+  assert.deepEqual([half.value, half.verdict], [50, 'FAIL']);
+  assert.match(half.detail, /2\/4 fault\(s\) detected; missed: f2; unproven: f3/);
+  const band = { fail_below_pct: 50, review_below_pct: 80 };
+  assert.equal(faultGate(t, some, band).verdict, 'REVIEW');
+});
+
+test('fault-detection asks for a look when a failure has no fault to explain it', (t) => {
+  for (const key of ['unexpected', 'broken']) {
+    const report = faultReport(['detected'], { [key]: [{ id: 'TC-A-02' }] });
+    assert.equal(faultGate(t, report).verdict, 'REVIEW', key);
+  }
+  const worse = faultReport(['missed'], { unexpected: [{ id: 'TC-A-02' }] });
+  assert.equal(faultGate(t, worse).verdict, 'FAIL');
+});
+
+test('fault-detection fails on a malformed report and skips without one', (t) => {
+  const detail = (report) => {
+    const result = faultGate(t, report);
+    assert.equal(result.verdict, 'FAIL');
+    return result.detail;
+  };
+  assert.match(detail({}), /no "faults" array/);
+  assert.match(detail({ faults: [{ verdict: 'detected' }] }), /no "unexpected" array/);
+  assert.match(detail(faultReport([])), /no fault to judge/);
+  assert.match(detail(faultReport(['detected', 'great'])), /faults\[1\] has no known verdict/);
+  const missing = { source: 'none.json', fail_below_pct: 100 };
+  assert.equal(runCheck(STRATEGIES.fault_detection, missing, opts).verdict, 'SKIPPED');
+});
+
 // ---- schema and cross-field rules --------------------------------------------------------------
 
 const withGate = (gate) => ({ ...JSON.parse(readFileSync(EXAMPLE, 'utf8')), quality_gate: gate });
@@ -656,6 +704,7 @@ test('the example configuration and a complete quality_gate section are valid', 
     p95_latency: { fail_above_ms: 2000, review_above_ms: 800, min_samples: 20, required: true },
     dast: { source: 'zap.json', fail_above: { high: 0, medium: 5 }, review_above: { medium: 0 } },
     mutation_score: { fail_below_pct: 60, review_below_pct: 80 },
+    fault_detection: { source: 'faults.json', fail_below_pct: 80, review_below_pct: 100 },
   };
   assert.deepEqual(configErrors(withGate(full)), []);
 });
@@ -668,6 +717,7 @@ test('the schema rejects unknown checks, missing thresholds and out-of-range val
   assert.match(errors({ pass_rate: { fail_below_pct: 90, format: 'junit' } }), /allowed values/);
   assert.match(errors({ dast: { fail_above: { high: 0 } } }), /required property 'source'/);
   assert.match(errors({ dast: { source: 'z.json', fail_above: {} } }), /fewer than 1 properties/);
+  assert.match(errors({ fault_detection: { fail_below_pct: 1 } }), /required property 'source'/);
   assert.match(errors({ p95_latency: { fail_above_ms: 0 } }), /must be > 0/);
   const regression = { fail_above_pct: 50, review_above_pct: 80 };
   const lane = { format: 'k6-summary', source: 'k.json', fail_above_ms: 9 };

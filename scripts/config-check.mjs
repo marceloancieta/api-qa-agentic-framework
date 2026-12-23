@@ -32,7 +32,7 @@ const validate = ajv.compile(JSON.parse(readFileSync(SCHEMA_PATH, 'utf8')));
  */
 function qualityGateErrors(gate) {
   const errors = [];
-  for (const name of ['pass_rate', 'mutation_score']) {
+  for (const name of ['pass_rate', 'mutation_score', 'fault_detection']) {
     const check = gate[name];
     if (check?.review_below_pct !== undefined && check.review_below_pct < check.fail_below_pct) {
       errors.push(
