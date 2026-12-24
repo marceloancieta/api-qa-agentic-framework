@@ -211,3 +211,21 @@ test('case details: each ### TC section maps its bullets, continuation lines inc
     { id: 'TC-PET-02', line: 11, fields: { Tags: '`@smoke`' } },
   ]);
 });
+
+test('a blank line does not end a bullet: the indented table after it is still its text', () => {
+  const [detail] = parseDetails([
+    '### TC-PET-01',
+    '',
+    '- **Request**: `GET /pet/<PET_ID>`',
+    '- **Expected**:',
+    '',
+    '  | Accept | Status |',
+    '  |---|---|',
+    '  | none | `404` |',
+    '',
+    'A paragraph of the section, not of the bullet.',
+    '  Nor is its continuation.',
+  ]);
+  assert.match(detail.fields.Expected, /\| none \| `404` \|$/);
+  assert.equal(detail.fields.Request, '`GET /pet/<PET_ID>`');
+});
