@@ -32,6 +32,7 @@ Each fact below has one owner. Other files link to it or name it; they never res
 | The faults a pack's suite must detect | `services/<pack>/faults.json`; meaning in `docs/quality-gates.md` |
 | The `npm audit` level of `release:check` and `audit:new` | `AUDIT_LEVEL` in `scripts/lib/audit.mjs`; meaning in `docs/ci-security.md` |
 | The classes of a failed result and their rules | `scripts/lib/triage.mjs`; meaning in `docs/quality-gates.md` |
+| What a prompt to a model carries, and the model providers | `scripts/ai/prompt.mjs`, `scripts/ai/providers.mjs`; meaning in `docs/quality-gates.md` |
 | Auth strategies | `helpers/auth.ts` (`createAuth`); config shape in `schemas/qa-config.schema.json` |
 | Where an API departs from its contract | `services/<pack>/docs/contract-notes.md` |
 | What the graders of `qa-design` output check | `evals/qa-design/lib/`; meaning in `evals/qa-design/README.md` |
@@ -82,6 +83,7 @@ A disagreement between two files about a fact missing from this table means the 
 | an error message of `helpers/` or `fixtures/`, or the attachment names in `helpers/evidence.ts` | the patterns of `scripts/lib/triage.mjs` and its fixture suite in `scripts/__fixtures__/triage/` |
 | the attachment names or the record shape in `helpers/evidence.ts` | `scripts/lib/verified-coverage.mjs`, which reads the exchanges of a run from them |
 | how a registry writes **Request** and **Expected** (`docs/templates/registry.md`) | `scripts/lib/claims.mjs`, which reads the claims from them, `npm run coverage:verified` on a run, and `npm run eval:design:calibrate` |
+| how `scripts/lib/claude-cli.mjs` runs `claude` | both callers: `evals/qa-design/lib/claude.mjs` and `scripts/ai/providers.mjs` |
 | a variable in `.env.example` or qa-config | `README.md` setup, the docs that name it, `schemas/qa-config.schema.json` |
 | an auth strategy in `helpers/auth.ts` | `helpers/config.ts` (`AuthConfig`, `requiredEnvVars`), `scripts/lib/auth-tokens.mjs` (`variablesOf` and `laneCredential`, for the lanes), `scripts/perf-lane.mjs` (`TOKEN_TYPES`), `schemas/qa-config.schema.json`, `docs/guides/add-a-service-pack.md` (the strategy table), `scripts/scaffold-service.mjs` (the `auth` it suggests), `docs/quality-gates.md` (credentials in the lanes) |
 

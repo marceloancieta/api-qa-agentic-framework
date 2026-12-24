@@ -569,6 +569,9 @@ Each pattern below is in the code today; the path is where to read it.
 - **Consumer-driven contracts:** not implemented; a provider verification lane with provider states
   built from the pack's layers, and a gate check on its report, is designed in
   [consumer-driven contracts](guides/consumer-driven-contracts.md).
+- **A model provider for the summaries:** a factory in `scripts/ai/providers.mjs`, with its name in
+  `schemas/qa-config.schema.json`
+  ([summaries written by a model](quality-gates.md#summaries-written-by-a-model)).
 - **A linter rule:** a rule in `scripts/lint-harness.mjs`, `scripts/lint-suite.mjs`,
   `scripts/lint-docs.mjs` or `scripts/lint-layers.mjs`, with fixtures in `scripts/__fixtures__/` that contain the defect and
   look-alikes that do not ([linters](quality-gates.md#linters)).

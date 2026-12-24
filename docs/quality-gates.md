@@ -34,7 +34,7 @@ without the cache and checks every file.
 | `lint-harness` | specs, through the TypeScript syntax tree | harness misuse: known gaps armed too early or untracked, metadata after a skip, assertions that cannot fail, shared fixtures mutated, I/O at module scope, unnormalized comparisons, tags outside the taxonomy, destructive cases sharing a file |
 | `lint-suite` | specs, registries and docs | real e-mail addresses, hosts, IPs, phone numbers, JWTs, UUIDs and long ids. Only reserved values are accepted (RFC 2606/6761 names, RFC 5737 ranges, 555-01xx, nil UUID, `<placeholders>`); there is no allow-list |
 | `lint-docs` | tracked Markdown; for note ids, the tracked code and data files too | dead links and paths, orphan docs, backlog rows, closing commits missing from the history, numbering, cited contract notes their pack does not define, the ADR index, lesson guards, registry shape, destructive cases without a recovery |
-| `lint-layers` | the core and the specs, through the TypeScript syntax tree | the layer boundaries of [ADR 0007](adr/0007-layered-test-architecture.md): a core file that imports from `services/`, a spec that sends a request without a client |
+| `lint-layers` | the core and the specs, through the TypeScript syntax tree | the layer boundaries of [ADR 0007](adr/0007-layered-test-architecture.md): a core file that imports from `services/`, a spec that sends a request without a client; and an import of `scripts/ai/` from outside it ([summaries](#summaries-written-by-a-model)) |
 
 Each linter's header lists its rule names and documents each one; `--self-test` proves them
 against the fixtures in `scripts/__fixtures__/`.
@@ -131,8 +131,9 @@ message about a missing variable names it only when the name has the shape of on
   rule. A rule that was never set, or a renewal that failed, makes the scan untrusted (exit 2): the
   rest of it ran without a valid credential. The usual cause is an attacked operation that changed
   or removed the scan user's credentials, such as a password change of the caller's own account;
-  keep it out with `dast-exclude.txt`. The lane also obtains the credential once before the scan,
-  so a refused login stops it before ZAP starts.
+  keep it out with `dast-exclude.txt`. A renewal that falls due while ZAP shuts down finds its API
+  closed; that is a failure only when the scan is still running a minute later (GATE-40). The lane
+  also obtains the credential once before the scan, so a refused login stops it before ZAP starts.
 - **Performance.** The credential reaches k6 through the environment of the `docker compose run`
   call only (`QA_PERF_AUTH_HEADER`, `QA_PERF_AUTH_VALUE`), never the command line or the plan file,
   because `reports/` is uploaded as a CI artifact. k6 cannot renew a token, so the lane refuses
@@ -424,6 +425,49 @@ runs it before the artifact scan, which reads its report too, and `qa-report-bug
 The rules match the messages of the framework's helpers and the names of the evidence attachments.
 `scripts/__tests__/triage.test.mjs` runs a suite that fails in each of these ways, so a change in
 those messages, in Playwright or in the Allure reporter fails the gates.
+
+## Summaries written by a model
+
+`npm run ai:summary -- --kind <kind>` (`scripts/ai/summarize.mjs`, FUT-18) writes a summary to
+`reports/ai/` (or `--out <dir>`) and prints it:
+
+| `--kind` | Reads (`--input` names another) | Deterministic summary |
+|---|---|---|
+| `run` | the latest run in `allure-results/` | the [triage](#triage-of-a-run) of the run, and its cases by operation |
+| `triage` | the latest report in `reports/triage/` | that report |
+| `drift` | `reports/drift/digest.txt`, the saved output of `npm run --silent contract:digest:live -- --service <pack>` (`> <file> 2>&1`) | that output |
+
+The deterministic summary is always written, and by default it is all there is. With a provider in
+qa-config, a text by a model follows it in a section that says so and names the model:
+
+| Key of `ai` | Means |
+|---|---|
+| `provider` | `none` (the default, also without the section) or `claude-cli`, which runs the `claude` command with your own login, no tools and a spending limit per call |
+| `model` | the model the provider asks for; `claude-cli` defaults to `sonnet` |
+
+The model's text is **advisory**. It decides no verdict, pass, failure or class, and nothing reads it:
+`lint-layers` (`ai-layer-import`) reports any import of `scripts/ai/` from outside the layer.
+
+Every prompt is built in `scripts/ai/prompt.mjs`:
+
+- **Little is sent.** Case ids, titles, operations, statuses, classes, counts and shortened reasons;
+  for a drift, the lines of the comparison. No request or response body.
+- **It is redacted** with `helpers/redact.ts`: the values of the active environment's credential
+  variables, and what the packs' `service.json` calls secret or identity, in a URL query or in a quoted
+  `"key": "value"` pair. A personal value in free text, such as a name in a title, is not recognized.
+- **It is scanned** for what redaction left, with the rules of the
+  [artifact scan](#credentials-in-what-a-run-publishes) and, except for a drift, for a
+  secret-sounding name followed by a value. A finding blocks the call and names the kind, never the
+  value.
+- **An API's text is data.** It goes in a delimited block that the prompt calls untrusted.
+
+`--dry-run` prints the exact prompt and sends nothing, with any provider. Run it before turning a
+provider on: with one, that text leaves the machine.
+
+Without a provider, or when the prompt is blocked, the call fails or times out, or the answer is empty
+or holds a credential, the output is the deterministic summary, with the reason on stderr. Exit 0 in
+all of these; 1 for a dry run whose prompt is blocked; 2 when there is no input to read, or the input,
+the options or qa-config are wrong.
 
 ## Credentials in what a run publishes
 

@@ -71,7 +71,8 @@
  * puts it on every request ZAP sends with a replacer rule, which it swaps whenever the token is
  * due for renewal (scripts/lib/zap-auth.mjs). A scan whose rule never went in, or whose renewal
  * failed, is not trusted: an operation the scan attacked may have changed or removed the scan
- * user's credentials, and dast-exclude.txt keeps it out of the next scan. The lane prints the
+ * user's credentials, and dast-exclude.txt keeps it out of the next scan. A renewal that finds
+ * ZAP's API closed because the scan is over is not a failure (GATE-40). The lane prints the
  * actor, the scheme, the header name and the number of renewals, never a value.
  *
  * Liveness. While ZAP runs, the lane requests the base URL from the host every 15 s; any HTTP
@@ -141,15 +142,17 @@ const FETCH_TIMEOUT_MS = 30_000;
 export const MAX_SPEC_BYTES = 16 * 1024 * 1024;
 /**
  * How often and how long the lane waits during a scan, in ms: ZAP's API (`pollMs` between checks,
- * `readyTimeoutMs` in all, `requestTimeoutMs` per call, renewals at least `minRenewMs` apart) and
- * the API under test (a check every `livenessMs`, each given `livenessTimeoutMs`,
- * `livenessMisses` in a row mean it stopped answering).
+ * `readyTimeoutMs` in all, `requestTimeoutMs` per call, renewals at least `minRenewMs` apart,
+ * `closeGraceMs` for the scan to end once that API has closed) and the API under test (a check
+ * every `livenessMs`, each given `livenessTimeoutMs`, `livenessMisses` in a row mean it stopped
+ * answering).
  */
 export const TIMING = Object.freeze({
   pollMs: 2_000,
   readyTimeoutMs: 300_000,
   requestTimeoutMs: 10_000,
   minRenewMs: 1_000,
+  closeGraceMs: 60_000,
   livenessMs: 15_000,
   livenessTimeoutMs: 10_000,
   livenessMisses: 4,
@@ -895,6 +898,7 @@ export async function dastLane(
         pollMs: times.pollMs,
         requestTimeoutMs: times.requestTimeoutMs,
         minRenewMs: times.minRenewMs,
+        closeGraceMs: times.closeGraceMs,
       })
     : null;
   const result = await scan;
