@@ -297,7 +297,7 @@ every refused request is followed by a read that shows nothing changed.
 ### TC-USERS-25
 
 - **Request**: `PUT /admin/realms/<UNKNOWN_REALM>/users/<UNKNOWN_ID>` as `admin`.
-- **Expected**: `404` with the `error` envelope.
+- **Expected**: `404` with the `error` envelope (KN-02; measured by the spec run).
 - **Verification**: response only.
 - **Tags**: `@regression @contract-drift`.
 

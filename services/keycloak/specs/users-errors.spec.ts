@@ -167,8 +167,8 @@ test.describe('Users: errors and departures', () => {
     await operation(CREATE);
     await caseDescription(
       '`POST /admin/realms/qa/users` as `admin` with `<USERNAME>` and `enabled: "yes"`, a string ' +
-        'where `UserRepresentation` has a boolean. The contract declares `400`; the answer is ' +
-        'unmeasured. The case expects `400` with the `error` envelope: the first run answered ' +
+        'where `UserRepresentation` has a boolean. The contract declares `400`. ' +
+        'The case expects `400` with the `error` envelope: the first run answered ' +
         '`{error, error_description}` from the JSON parser, not the `errorMessage` of a refused ' +
         'body (KN-07). An exact `username` search for `<USERNAME>` then answers `[]`.',
     );
@@ -198,7 +198,7 @@ test.describe('Users: errors and departures', () => {
     await operation({ ...CREATE, severity: 'minor' });
     await caseDescription(
       '`POST /admin/realms/<UNKNOWN_REALM>/users` as `admin` with `<USERNAME>`. The answer is `404` ' +
-        'with the `error` envelope (M-11 for the read; unmeasured for the write), a status the ' +
+        'with the `error` envelope (M-11 for the read; the write measured by the spec run), a status the ' +
         'contract does not declare (KN-02). An exact `username` search in `qa` answers `[]`.',
     );
     skipUnless(qa.allowWrites, `environment "${qa.environment}" does not allow writes`);
@@ -291,7 +291,7 @@ test.describe('Users: errors and departures', () => {
     await caseDescription(
       '`admin` creates `<USERNAME>` disabled and reads it back. `PUT /admin/realms/qa/users/<USER_ID>` as ' +
         '`admin` with that representation and `enabled: "yes"`, a string where the schema has a ' +
-        'boolean. The contract declares `400`; the answer is unmeasured. The case expects `400` with ' +
+        'boolean. The contract declares `400`. The case expects `400` with ' +
         'the `error` envelope (the JSON parser refuses it, as in TC-USERS-10; not the `errorMessage` ' +
         'of KN-07), and a read-back equal to the representation before the request. The user is ' +
         'created with `enabled: false`, so an update that applied the value would show in the ' +
@@ -325,8 +325,8 @@ test.describe('Users: errors and departures', () => {
     await operation(UPDATE);
     await caseDescription(
       '`PUT /admin/realms/qa/users/<UNKNOWN_ID>` as `admin` with a valid representation for ' +
-        '`<USERNAME>`. The answer is `404` with the `error` envelope (KN-02; unmeasured for the ' +
-        'write), and an exact `username` search for `<USERNAME>` answers `[]`: the update created ' +
+        '`<USERNAME>`. The answer is `404` with the `error` envelope (KN-02; measured by the ' +
+        'spec run), and an exact `username` search for `<USERNAME>` answers `[]`: the update created ' +
         'no user.',
     );
     skipUnless(qa.allowWrites, `environment "${qa.environment}" does not allow writes`);
@@ -357,7 +357,7 @@ test.describe('Users: errors and departures', () => {
       '`PUT /admin/realms/<UNKNOWN_REALM>/users/<UNKNOWN_ID>` as `admin` with a valid ' +
         'representation for `<USERNAME>`. The answer is `404` with the `error` envelope ' +
         '`Realm not found.` (M-11), so the realm is what was not found, not the user; a status the ' +
-        'contract does not declare (KN-02; unmeasured for the write).',
+        'contract does not declare (KN-02; measured by the spec run).',
     );
     skipUnless(qa.allowWrites, `environment "${qa.environment}" does not allow writes`);
 
@@ -385,7 +385,7 @@ test.describe('Users: errors and departures', () => {
     await operation({ ...DELETE, severity: 'minor' });
     await caseDescription(
       '`DELETE /admin/realms/qa/users/<UNKNOWN_ID>` as `admin`. The answer is `404` with the ' +
-        '`error` envelope, a status the contract does not declare for `DELETE` (KN-02; unmeasured).',
+        '`error` envelope, a status the contract does not declare for `DELETE` (KN-02; measured by the spec run).',
     );
     skipUnless(qa.allowWrites, `environment "${qa.environment}" does not allow writes`);
 
