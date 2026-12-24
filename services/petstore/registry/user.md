@@ -163,7 +163,8 @@ details name a different one.
 
 - **Preconditions**: as TC-USER-03.
 - **Request**: `POST /user` with `id` `<USER_ID>` and `firstName`, no `username`.
-- **Expected**: `400` with the `input-error` envelope; nothing stored.
+- **Expected**: `400` with the `input-error` envelope (AC-11, an expectation: the operation declares
+  only `200` and `default`); nothing stored.
 - **Verification**: `GET /user/<UNKNOWN_USERNAME>` answers `404`.
 - **Observed today**: `500` `server-error`, measured only while the nameless record of W-39 existed
   (W-41); on a clean service the outcome is unmeasured and may be a second nameless record (G22;
@@ -175,7 +176,7 @@ details name a different one.
 
 - **Preconditions**: as TC-USER-03.
 - **Request**: `POST /user` with `username` `null`, `id` `<USER_ID>` and `firstName`.
-- **Expected**: `400` with the `input-error` envelope; nothing stored.
+- **Expected**: `400` with the `input-error` envelope (AC-11, as TC-USER-04); nothing stored.
 - **Verification**: `GET /user/<UNKNOWN_USERNAME>` answers `404`.
 - **Observed today**: `500` `server-error` while a nameless record existed (W-42b); unmeasured on a
   clean service (G22; PN-19, `LOCAL-1`).
@@ -425,7 +426,9 @@ details name a different one.
 
 - **Request**: four list creates whose text names `<USERNAME>`: JSON with a double comma, JSON
   cut short, a JSON string instead of an array, and an array of strings.
-- **Expected**: `400` with the `input-error` envelope for each.
+- **Expected**: `400` with the `input-error` envelope for each, a status the operation does not
+  declare. It is what the single create answers to the first two (W-12, W-12b) and the list to an
+  element it cannot read (W-18b); these four list bodies are unmeasured.
 - **Verification**: `<USERNAME>` reads `404`.
 - **Probes**: `p-ae82919802`, `p-e210294683`, `p-8f4b96c2da`, `p-32d6f93bd8`.
 - **Tags**: `@regression` `@data-integrity`
