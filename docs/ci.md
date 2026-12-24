@@ -35,7 +35,7 @@ flowchart LR
   subgraph ciWf["ci.yml"]
     title["title<br/>ADR 0008 title"]
     gatesJob["gates<br/>npm run gates"]
-    nodeCurrent["scripts on current Node<br/>script and hook suites"]
+    nodeCurrent["scripts on the oldest and current Node<br/>script and hook suites"]
     mutationDry["mutation dry run<br/>Stryker's initial test run"]
     e2e["e2e petstore<br/>suite, destructive lane,<br/>report, coverage, quality gate"]
     e2eVampi["e2e vampi<br/>fault detection on both modes,<br/>pack on secure, quality gate"]
@@ -234,6 +234,7 @@ result.
 | `npm run lanes:published:changed:live -- --service <pack>` | Only when the digest moved: the published cases whose operations changed in the compared contract, first, so their results name what the move broke. |
 | `npm run lanes:published -- --service <pack>` | Every published case, zero retries. |
 | Fail on contract drift | When the digest moved, prints what moved and fails the job. |
+| `npm run scan:artifacts` | As in [`e2e`](#e2e), last before the upload, which it skips with a finding. |
 
 The lanes run whatever the digest step found, because they need only the pack's container. A lane
 with nothing to select passes: VAmPI has no armed known gap, so its known-gap lane selects nothing,
@@ -384,13 +385,10 @@ answers rather than passing.
 Before a real secret is used, keep in mind that Playwright traces are not redacted. Allure evidence
 is (L-42). The configuration keeps a trace of each failed test (`QA_TRACE`, default
 `retain-on-failure`), and the HTML report in the artifact embeds it, request headers included. The
-e2e jobs scan the artifact before uploading it, so a failed run with a real `API_KEY` fails the
-job and uploads nothing instead of publishing the key (GATE-35). Set `QA_TRACE: off` on the job
-before setting `API_KEY`, so that a failure still leaves an artifact to read.
-
-**`drift.yml`, `Jenkinsfile` and `Jenkinsfile.drift` do not run that scan**, and all three upload or
-archive the same folders. With a real key there, `QA_TRACE: off` is what keeps it out of the traces:
-set it on the `drift` job, or in the environment of the Jenkins agent, before adding the key.
+jobs scan the artifact before uploading it, and the Jenkins pipelines before archiving, so a failed
+run with a real `API_KEY` uploads nothing instead of publishing the key (GATE-35, CI-23). Set
+`QA_TRACE: off` on the job, or in the environment of the Jenkins agent, before setting `API_KEY`, so
+that a failure still leaves an artifact to read.
 
 ### Reporting to Allure TestOps
 
@@ -418,9 +416,9 @@ credential holding the token), `ALLURE_ENDPOINT` and `ALLURE_PROJECT_ID` ([Jenki
 
 ## Artifacts
 
-Each job uploads one artifact, even when a step failed, and keeps it for 14 days. The three e2e
-jobs upload it only when `npm run scan:artifacts` found no credential in it (GATE-35); the others
-do not scan theirs ([before a real secret is used](#secrets-and-variables)).
+Each job uploads one artifact, even when a step failed, and keeps it for 14 days. It uploads it only
+when `npm run scan:artifacts` found no credential in what the run left (GATE-35, CI-23); a finding
+fails the job. `scripts/__tests__/artifact-upload.test.mjs` fails when an upload has no scan before it.
 
 | Artifact | Holds |
 |---|---|
@@ -494,7 +492,7 @@ What `act` does not reproduce:
 | Job or step | Why |
 |---|---|
 | Upload reports | `act`'s artifact server lacks the `upload-artifact` v7 protocol; the step is skipped when `ACT` is set. The reports stay in the job container. |
-| `ci.yml` `node-current`, `mutation-dry-run` | not tried under `act`. Like `gates`, they need only git and Node; on the host, run their npm scripts instead (`npm run test:hooks`, `test:scripts`, `mutation:dry-run`) |
+| `ci.yml` `node-range`, `mutation-dry-run` | not tried under `act`. Like `gates`, they need only git and Node; on the host, run their npm scripts instead (`npm run test:hooks`, `test:scripts`, `mutation:dry-run`) |
 | `ci.yml` `e2e-vampi`, `e2e-keycloak`, `drift.yml` `drift-vampi` | not tried under `act`: both VAmPI modes and Keycloak publish their ports on `127.0.0.1` only, so `host.docker.internal` does not reach them, and `.actrc` sets no `QA_VAMPI_*` or `QA_KEYCLOAK_*` overrides |
 | `dast.yml`, `perf.yml`, `diff.yml` | not tried under `act`: each starts ZAP, k6 or the reference Petstore with `docker compose` from inside the job, and the reference also binds `127.0.0.1`. Run the lanes on the host instead (`npm run lanes:dast`, `lanes:perf`, `lanes:diff`) |
 | `codeql.yml` | needs GitHub code scanning to receive the results |
@@ -571,7 +569,15 @@ The destructive lane derives each case's names from `QA_JUNIT_REPORT` and
 case as well. The Allure results hold the whole build. With `PUBLISH_ALLURE`, the Allure plugin
 also shows the report in the build page; it needs an Allure Commandline tool configured in Jenkins,
 and Java on the agent to run it. It stops the three APIs in every case, and on failure archives
-their logs. The drift pipeline publishes no JUnit report and prints no quality gate: it archives
+their logs.
+
+Neither pipeline archives or publishes anything after `npm run scan:artifacts` found a credential
+(CI-23), and the CI one does not report the run to the test-management tool either. Each pack's stage
+ends with a scan, inside the block that holds the pack's credentials, because the scan searches for
+their values and the post steps no longer have them; the post steps scan once more, for the
+credential formats, before they archive.
+
+The drift pipeline publishes no JUnit report and prints no quality gate: it archives
 `reports/` (its `reports/drift/<pack>-<step>.txt` and the single-file Allure report when the lanes
 left results), `allure-results/` and `playwright-report/`.
 

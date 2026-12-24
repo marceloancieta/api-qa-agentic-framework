@@ -28,11 +28,12 @@ A comment that restates one of these is noise; when one fails, CI already says s
   `scripts/commit-title.mjs` on every pull request's title.
 - **The end-to-end jobs** of `.github/workflows/ci.yml`: each pack's suite, the Petstore's
   destructive lane and the quality gate, the fault-detection lane, which checks that the VAmPI
-  suite detects the vulnerable mode's flaw, and `npm run scan:artifacts` on what each job uploads, and on what the
-  Petstore job reports (a credential in the results, traces or reports fails the job and skips the
-  upload).
+  suite detects the vulnerable mode's flaw.
 - **The lane workflows**: the DAST scans (`dast.yml`) on every pull request; the performance and
   differential lanes (`perf.yml`, `diff.yml`) on pull requests that touch their `paths`.
+- **The artifact scan**: every job that uploads runs `npm run scan:artifacts` first, and a credential
+  in the results, traces or reports fails the job and skips the upload. A workflow that uploads
+  without it fails `scripts/__tests__/artifact-upload.test.mjs`.
 - **`.github/workflows/codeql.yml`**: CodeQL `security-extended` queries on the JavaScript and
   TypeScript code.
 - **`.github/workflows/secret-scan.yml`**: gitleaks over the full history.

@@ -492,9 +492,10 @@ publishes, goes in the pack's `artifact-scan-ignore.tsv`: its sha256 (never the 
 the reason. `services/vampi/artifact-scan-ignore.tsv` holds the example token of the contract VAmPI
 serves, which the DAST lane copies into `reports/dast/`.
 
-The `qa-run` skill runs it after the suite and before the test-management report. In CI, the three
-e2e jobs run it last before the upload, and `e2e` also before its test-management report: with a
-finding the job fails, and nothing is reported or uploaded ([CI](ci.md#e2e)). A failed test keeps
+The `qa-run` skill runs it after the suite and before the test-management report. In CI, every job
+that uploads an artifact runs it last before the upload, and `e2e` also before its test-management
+report: with a finding the job fails, and nothing is reported or uploaded ([CI](ci.md#artifacts)).
+Both Jenkins pipelines do the same before they archive or publish ([Jenkins](ci.md#jenkins)). A failed test keeps
 its trace (`QA_TRACE`, default `retain-on-failure`), so a failure with a real credential is a
 finding by design; set `QA_TRACE: off` before using one.
 `scan:artifacts:self-test` in `npm run gates` runs it against `scripts/__fixtures__/scan-artifacts/`,
