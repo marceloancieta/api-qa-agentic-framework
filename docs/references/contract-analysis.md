@@ -30,8 +30,10 @@ Sources 2 and 3 need access to the code. When there is none, say so in the contr
 straight to 4 and 5. An open question is written down, never guessed (L-38).
 
 Observation in the design phase is **read-only** (`.claude/rules/modes.md`). How a write behaves is
-measured by an execution-mode run against data that run created; its findings go into the
-contract doc, and design starts after that.
+measured by the first run of the specs that `qa-automate` builds, against data the cases create, and
+the result goes into the contract doc; until then the doc marks it **unmeasured**. When design cannot
+wait for it, or the write may break the service, a measurement run the user approves comes first
+(same rule).
 
 ### Completions point at drift
 

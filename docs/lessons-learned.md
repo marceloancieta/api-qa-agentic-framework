@@ -289,9 +289,9 @@ order. *Guarded by:* the mode rule in `.claude/rules/modes.md`.
 **L-59 - Some records break a read for everyone.** A single malformed record, created by any caller,
 can make a shared read fail for every other caller until it is removed, and sometimes no API call
 can remove it. A case that reproduces such a defect is not just mutating, it is destructive: it
-cannot share a run with other cases, and the run must end by restoring the service. Find these at
-intake, with writes measured against data the run creates, before any suite depends on the broken
-read. *Guarded by:* the `@destructive` tag; `destructive-lane`, `destructive-recovery` and
+cannot share a run with other cases, and the run must end by restoring the service. Find these before
+design, with an approved measurement run against data it creates, before any suite depends on the
+broken read. *Guarded by:* the `@destructive` tag; `destructive-lane`, `destructive-recovery` and
 `destructive-isolation` (GATE-12).
 
 **L-60 - Parallel agents need disjoint data.** Agents that run against the same environment at the

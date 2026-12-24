@@ -48,8 +48,8 @@ gaps and open questions, and waits for your review.
 
 **By hand.** Edit the feature doc, following
 [the feature contract template](../templates/feature-contract.md). Measure only with safe methods
-(`GET`, `HEAD`, `OPTIONS`); a write whose behaviour matters is measured later by a run against data
-that run creates. Record where the API departs from its contract in
+(`GET`, `HEAD`, `OPTIONS`); a write whose behaviour matters is measured later by the first run of
+its spec, against data the case creates. Record where the API departs from its contract in
 [`services/petstore/docs/contract-notes.md`](../../services/petstore/docs/contract-notes.md).
 
 ## 2. Design the case

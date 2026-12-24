@@ -58,11 +58,16 @@ the pack has `allow_writes` true.
    pack's `recovery` in the environment. Authors' runs replace each other's results, so this run is
    the one step 7 reads. Data-backed cases pass, or fail as armed known gaps. Data-gated cases skip
    with a reason. Anything else is a test error to fix, or a finding for `qa-report-bug`.
+   This run is also what measures the writes the contract doc marks **unmeasured**
+   (`.claude/rules/modes.md`). When an answer differs from what the case expects, do not change the
+   expected result to match it: triage it with `qa-report-bug`, or send the case back to
+   `qa-design`.
 6. **Review**: launch the `api-spec-reviewer` agent on every new or changed spec, as a fresh agent
    and never the author, whose context carries its own assumptions. Fix every `blocker` and `major`
    (resume the author with the report, or fix here), run again and re-review until the verdict is
    `approve`. A `minor` may be accepted with a reason that goes into the gate summary.
-7. **Record**: covered probes with `npm run contract:probes:write -- --service <pack>`, then each
+7. **Record**: the writes this run measured, in the feature's contract doc, each with its case, the
+   answer and the date, in place of its **unmeasured** mark; covered probes with `npm run contract:probes:write -- --service <pack>`, then each
    automated row moves to `automated` with its Spec column filled, and the pack skill's facts marked
    pending until automate are filled. `npm run coverage:status` must not report the feature, nor
    `npm run lint:docs` a pending fact. After a run of the feature, `npm run coverage:verified --
@@ -70,7 +75,8 @@ the pack has `allow_writes` true.
    receiving a status its registry entry claims ([verified
    coverage](../../../docs/quality-gates.md#verified-coverage)).
 8. **Review gate.** Show the spec files with their reviewer verdicts and accepted minors, the run
-   summary (passed, failed as armed, skipped with reasons), data left behind and the registry diff.
+   summary (passed, failed as armed, skipped with reasons), data left behind, and the diffs of the
+   registry and the contract doc.
    Wait for approval. Agents never hold this gate (`CLAUDE.md`, Skill or agent).
 9. **Hand off** to `qa-publish`.
 

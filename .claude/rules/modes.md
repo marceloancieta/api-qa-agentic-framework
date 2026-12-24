@@ -15,9 +15,15 @@ and run them") is split: finish the first mode, show its result at its gate, the
 Why:
 
 - **Design never writes to the system under test.** A write needs cleanup and changes shared state,
-  and the design phase has nothing that restores it. When a write's behaviour has to be measured, an
-  execution-mode run does it, against data that run created, and its findings go into the contract doc before
-  design starts.
+  and the design phase has nothing that restores it. A write's behaviour is measured
+  by `qa-automate`: the first run of the specs it builds sends the write, against data the case
+  creates and cleans up, and the result goes into the contract doc. Until then the behaviour stays
+  **unmeasured** there, and the case expects what the contract or a stated criterion says.
+- **One exception, a measurement run.** When design cannot start without the answer, or the write may
+  break the service for other callers (L-59), the write is measured before design by an
+  execution-mode run of its own, which the user approves for that step: a throwaway script, where the
+  pack's entry has `allow_writes: true`, on data it creates, with its cleanup, a health check and the
+  entry's `recovery` when the service needs it. `qa-run` does not do this: it runs only what exists.
 - **Execution never changes definitions.** A run that edits the spec it just ran turns a failure into
   a pass without anyone reviewing why. A failing run produces a report, and a report can lead to a
   design change, a defect or a known gap, each through its own phase.
