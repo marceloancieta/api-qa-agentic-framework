@@ -55,6 +55,9 @@ description: >-
 8. **Summarize** in the user's language:
    - per case: passed, failed (with the assertion and its triage class), failed as an armed known gap, or skipped with its
      reason;
+   - what the run proved, from `npm run coverage:verified -- --service <pack>`: the claims it lists as
+     `not-seen` ([verified coverage](../../../docs/quality-gates.md#verified-coverage)), as findings
+     for a design change;
    - the run link from `reports/tm/report-<provider>.json`, and the seed;
    - definitions in the tool with no matching spec, and specs with no definition;
    - data the run created and did not remove.

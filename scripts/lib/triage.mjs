@@ -80,7 +80,7 @@ const captures = (patterns, text) =>
   patterns.flatMap((pattern) => [...text.matchAll(pattern)].map((match) => Number(match[1])));
 
 /** The exchanges attached to a result or a step and everything under it, in order. */
-function exchangesUnder(node) {
+export function exchangesUnder(node) {
   const own = (node.attachments ?? []).flatMap((attachment) => {
     const match = EXCHANGE.exec(attachment.name ?? '');
     return match ? [{ method: match[1], path: match[2], status: Number(match[3]) }] : [];

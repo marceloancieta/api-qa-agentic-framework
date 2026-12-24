@@ -65,7 +65,10 @@ the pack has `allow_writes` true.
 7. **Record**: covered probes with `npm run contract:probes:write -- --service <pack>`, then each
    automated row moves to `automated` with its Spec column filled, and the pack skill's facts marked
    pending until automate are filled. `npm run coverage:status` must not report the feature, nor
-   `npm run lint:docs` a pending fact.
+   `npm run lint:docs` a pending fact. After a run of the feature, `npm run coverage:verified --
+   --service <pack>` must list none of its cases as `not-seen` or `elsewhere`: those passed without
+   receiving a status its registry entry claims ([verified
+   coverage](../../../docs/quality-gates.md#verified-coverage)).
 8. **Review gate.** Show the spec files with their reviewer verdicts and accepted minors, the run
    summary (passed, failed as armed, skipped with reasons), data left behind and the registry diff.
    Wait for approval. Agents never hold this gate (`CLAUDE.md`, Skill or agent).

@@ -40,8 +40,9 @@ One section per case, written at design time:
 ### TC-`<FEATURE>`-01
 
 - **Preconditions**: the data and actor, by placeholder.
-- **Request**: method, path, body summary.
-- **Expected**: status, schema or error envelope, and the business fields asserted.
+- **Request**: method and path as code (`GET /pet/<PET_ID>`), body summary.
+- **Expected**: every status the case asserts, as code (`404`), the schema or error envelope, and the
+  business fields asserted. `npm run coverage:verified` reads the statuses as the case's claims.
 - **Verification**: response only, a follow-up read, or a state comparison.
 - **Departure**: when the service departs from the contract here, the contract note (`<PREFIX>-NN`)
   and what it answers today; leave the bullet out when nothing departs.

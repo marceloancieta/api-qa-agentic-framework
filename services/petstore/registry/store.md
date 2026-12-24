@@ -222,7 +222,7 @@ quantity limits and information exposure.
   `404` before the case.
 - **Request**: `POST /store/order` with malformed JSON, with truncated JSON, with an empty body, with
   a JSON text that is not an object (`not-an-object`), and with `<VALID_ORDER>` labelled
-  `text/plain`.
+  `text/plain`; after each, `GET /store/order/<ORDER_ID>` and `GET /store/order/0`.
 - **Expected**: `400` for each JSON variant, with the `input-error` envelope where the service
   parses the body; `415` for `text/plain`. Nothing stored: `<ORDER_ID>` and order `0` read `404`.
 - **Verification**: follow-up reads per variant.
