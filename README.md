@@ -281,6 +281,10 @@ None of these is needed for a green run. Turn on what your project uses.
 - **Triage of a run.** `npm run triage` gives each failure of the latest run a class, from a missing
   variable to a defect candidate, by fixed rules over its results
   ([triage of a run](docs/quality-gates.md#triage-of-a-run)).
+- **Summaries written by a model.** `npm run ai:summary` summarizes a run, a triage or a contract
+  drift. With `ai.provider` in qa-config, off by default, a model adds an advisory text that no
+  verdict reads; `--dry-run` prints what would be sent
+  ([summaries written by a model](docs/quality-gates.md#summaries-written-by-a-model)).
 - **Artifact scan.** `npm run scan:artifacts` looks for the values of the active environment's
   credentials and for credential-shaped text in what a run leaves: results, reports and Playwright
   traces. The e2e jobs run it before uploading, and do not upload with a finding
