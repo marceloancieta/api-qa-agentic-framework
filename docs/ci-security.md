@@ -167,7 +167,7 @@ the comments in step.
 
 ## AI pull-request review
 
-- **What.** On each non-draft pull request, Claude (model `claude-opus-5-5`, through
+- **What.** On each non-draft pull request, Claude (model `claude-haiku-5-5`, through
   `anthropics/claude-code-action`) reads `.github/review-rubric.md`, reviews the diff for what the
   gates and the workflows above do not check, and posts inline comments and one summary comment. It
   never approves, requests changes, pushes or merges. Each new push to the pull request starts a new
