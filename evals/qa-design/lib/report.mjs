@@ -44,5 +44,5 @@ export function save(out, name, lines) {
 export const percent = (share) => `${Math.round(share * 100)}%`;
 export const cell = (text) =>
   String(text)
-    .replace(/\|/g, '\\|')
+    .replace(/[\\|]/g, '\\$&')
     .replace(/\s*\n\s*/g, ' ');
