@@ -47,8 +47,9 @@ Write requests are not; the credential exchange of the pack's auth strategy is t
    environment (a `login` or OAuth 2.0 pack obtains its token through `laneCredential`, the one
    `POST` design may send). Record each measurement with its request and date. A measurement outranks a reading
    of the spec, and the doc says where they differ. Behaviour of writes is left marked
-   **unmeasured**. If it matters before design, propose an execution-mode run against data that
-   run creates (`qa-run`), and write its result back here.
+   **unmeasured**. The first run of the specs measures it (`qa-automate`, step 5). When design cannot
+   start without the answer, or the write may break the service for other callers, propose the
+   measurement run of `.claude/rules/modes.md`, wait for approval, and write its result back here.
 
    A discrepancy that needs more than a quick look (inputs to vary, sources to compare, records to
    search) goes to a `contract-investigator` agent, one per discrepancy, launched in parallel when

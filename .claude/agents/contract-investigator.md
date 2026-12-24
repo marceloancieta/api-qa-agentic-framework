@@ -104,8 +104,9 @@ each gets its own launch.
 
 ## When the answer needs a write
 
-Do not send it: no `POST`, `PUT`, `PATCH` or `DELETE`, ever. Stop and propose the execution-mode run
-(`qa-run`) that would measure it: the records it creates (own ids, never shared data), the calls,
+Do not send it: no `POST`, `PUT`, `PATCH` or `DELETE`, ever. Stop and propose the case
+that would measure it when `qa-automate` runs its spec, or, when the answer cannot wait or the write
+may break the service, the measurement run of `.claude/rules/modes.md`: the records it creates (own ids, never shared data), the calls,
 the reads that show the result, the cleanup, and a health check afterwards (the reads the pack's
 contract notes say a bad write can break; some writes break the service until it restarts, as
 Petstore PN-17 to PN-19 show).
@@ -134,7 +135,7 @@ Return exactly these sections, short:
 4. **Measurements**: a table of #, request, date, status, excerpt.
 5. **Conclusion**: the classification and its reasoning, each claim citing a measurement or source.
 6. **Existing records**: keys and note ids with their state, or "searched, none" and where.
-7. **Proposed next step**: a contract doc update at intake, `qa-report-bug`, an execution-mode run,
+7. **Proposed next step**: a contract doc update at intake, `qa-report-bug`, a case or a measurement run,
    or a question for the API owner.
 8. **Unmeasured**: what you could not measure and why.
 9. **Cleanup**: the scripts you deleted.

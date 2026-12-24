@@ -43,7 +43,8 @@ and nothing is filed from it alone ([triage of a run](../../../docs/quality-gate
 
 For questions 1 and 2, a `contract-investigator` agent can confirm or refute a finding with
 read-only evidence (one finding per agent). Its report is evidence for the triage, not a verdict, and
-a finding that needs a write to reproduce goes to an execution-mode run (`qa-run`).
+a finding that needs a write to reproduce is reproduced by a case: `qa-run` runs it when its spec
+exists, and otherwise it is designed and `qa-automate` runs it (`.claude/rules/modes.md`).
 
 Propose the outcome before writing anything: the level, the number of issues, titles, class and
 severity. Wait for approval.
