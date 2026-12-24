@@ -46,9 +46,9 @@ well (W-22).
 
 **Object-level authorization** cannot be demonstrated on this API: there is no credential and no
 notion of the logged-in user a request could be checked against (PN-05, G11). TC-USER-40 and
-TC-USER-55 record that `anonymous` and `default` get the same answers; the actor matrix belongs to
-backlog FUT-07. What can be shown here is declared versus honored on the identity fields of an
-update (TC-USER-44, TC-USER-45) and the exposure of the password (TC-USER-39, TC-USER-56).
+TC-USER-55 record that `anonymous` and `default` get the same answers; the VAmPI and Keycloak packs
+show the actor matrix. What can be shown here is declared versus honored on the identity fields of
+an update (TC-USER-44, TC-USER-45) and the exposure of the password (TC-USER-39, TC-USER-56).
 
 **The declared `400` "Invalid username supplied"** of the read and the delete was produced by no
 input at intake (G12). TC-USER-37 and TC-USER-60 accept `400` or `404` for malformed names, so the
@@ -341,7 +341,7 @@ produces it.
   changed.
 - **Expected**: the same answer a `default` update gets: `200`, and the change is stored. This
   records that any caller can change any user it can name (PN-05, by-design; W-19..W-22); the
-  refusal the spec's prose implies cannot be tested here (FUT-07).
+  refusal the spec's prose implies cannot be tested here.
 - **Verification**: the read-back shows the change.
 - **Tags**: `@regression` `@security` `@data-integrity`
 

@@ -133,8 +133,7 @@ The scripts own these numbers; they are reproduced here only to show what design
   `truncated-json` and `wrong-content-type` for the three body operations, and `overlong`
   (1024 characters) and `encoded-slash` for the three `{username}` operations; exploratory
   wrong-type, null-value and unknown-property probes for the bodies. Login and logout get none.
-  Nothing in the user operations is covered by a spec yet.
-- `npm run contract:value-sets -- --service petstore` (run without `--write`): no user value set.
+- `node scripts/derive-value-sets.mjs --service petstore` (no `--write`): no user value set.
 
 ## Business rules
 
@@ -308,9 +307,9 @@ From the spec, the computed analysis and the measurements; design decides which 
 
 Facts for the design and automate phases:
 
-- The pack has **no user client, builder, Object Mother entry, fixture, state model or seed
-  guard** yet; the resources table of the `petstore-api` skill says "none yet". Automate has to add
-  them before any user case runs. The existing seed guard covers pets only.
+- The pack has a user client and fixture (`users`), a builder (`aUser`) and a field model
+  (`USER_FIELDS`). It has no Object Mother entry and no seed guard for users: the existing guard
+  covers pets only.
 - The image ships ten seed users (M-04). They are shared data like the seed pets: a case that
   writes to one would corrupt it for every later run until the container restarts (compare PN-06).
   Cases should create their own users instead.
@@ -330,9 +329,9 @@ Facts for the design and automate phases:
   `lastName`, `email` and `phone` in bodies and query values, and the core redaction masks
   `password` by key name (`helpers/redact.ts`). A `username` in the **path** is not pseudonymized,
   so cases should use builder-made names, never personal data.
-- The current base client sends no `Accept`, which yields `application/xml` on a `404`; a user
-  client that sends `Accept: application/json` gets `application/json` instead, which the
-  `not-found` envelope (content type `application/xml`) would reject (M-01, M-02; G6).
+- `getByName` sends the runner's wildcard `Accept` unless the case passes one, which yields
+  `application/xml` on a `404`; with `application/json` the answer is labelled `application/json`,
+  which the `not-found` envelope (content type `application/xml`) rejects (M-01, M-02; G6).
 
 ## State transitions
 

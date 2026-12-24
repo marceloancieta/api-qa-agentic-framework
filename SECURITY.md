@@ -66,6 +66,12 @@ Out of scope:
   scan.
 - **Evidence is redacted.** Every request and response attached to a result goes through the
   redaction of [`helpers/redact.ts`](helpers/redact.ts) first ([`helpers/evidence.ts`](helpers/evidence.ts)).
+  What a request sent as a secret is also masked by value wherever its answer repeats it. Playwright
+  traces are not redacted: `QA_TRACE=off` keeps credentials out of them.
+- **An artifact scan** (`npm run scan:artifacts`) looks for credentials in results, reports and
+  traces. The e2e jobs of [`ci.yml`](.github/workflows/ci.yml) run it and upload nothing when it
+  finds one; elsewhere, run it yourself
+  ([credentials in what a run publishes](docs/quality-gates.md#credentials-in-what-a-run-publishes)).
 - **CodeQL** analyses the JavaScript and TypeScript on every push and pull request to `main`, and
   weekly
   ([CodeQL](docs/ci-security.md#codeql)).

@@ -54,9 +54,9 @@ Requirement ids are the contract's business rules: `REQ-PET-NN` is rule NN of th
   here (L-08). Cases in `beyond_floor` come from measurement or risk, not from the contract (L-55).
 - **Security term.** The floor gives every operation two security cases (no credential, invalid
   credential). The service enforces no credential and that is tolerated (PN-05, `by-design`), and a
-  real authorization matrix is out of scope (backlog FUT-07). These are therefore parity cases:
-  `anonymous` and an unissued `api_key` must be answered like `default`; a difference is a finding.
-  They never assert a `401`. Here they are TC-PET-26 and TC-PET-27.
+  real authorization matrix is out of scope: the VAmPI and Keycloak packs show it. These are
+  therefore parity cases: `anonymous` and an unissued `api_key` must be answered like `default`; a
+  difference is a finding. They never assert a `401`. Here they are TC-PET-26 and TC-PET-27.
 - **Defects are designed as defects.** A case asserts the contract's behaviour, or the security
   expectation where the contract is silent. Its details record the observed departure and its
   contract note, with the note's issue when it has one ("Departure: PN-NN (`LOCAL-n`)") or
@@ -71,8 +71,8 @@ Requirement ids are the contract's business rules: `REQ-PET-NN` is rule NN of th
 - **Plain-text refusals.** Some `400` answers are plain text outside the envelope catalogue (PN-08,
   open question A8 of the contract). Cases expecting them assert the status and the state, not an
   envelope, until the catalogue answers A8.
-- **Performance.** No latency budget is declared by the contract or the owner (M-21), so no case
-  asserts one.
+- **Performance.** No case asserts latency: the budgets live in `perf.json`, and the quality gate
+  judges them on the performance lane.
 
 ## Integrity questions
 

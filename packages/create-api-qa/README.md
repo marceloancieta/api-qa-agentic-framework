@@ -18,7 +18,7 @@ The package carries one framework release, the one its version names. In the new
 2. starts the project's own backlog with `REPO-01`, naming the release and its commit, and keeps
    only the header of the changelog;
 3. names the package after the directory (or `--name`), at version `0.0.0`, in `package.json` and
-   `package-lock.json`;
+   `package-lock.json`, with a description to replace and git's `user.name` as author;
 4. makes the first commit on `main`, when git has a `user.email`;
 5. runs `npm ci`.
 

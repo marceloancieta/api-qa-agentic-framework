@@ -232,8 +232,7 @@ than copying values from here:
 
 - Credentials: none needed by the service (PN-05). The contract declares OAuth2 scopes and an
   `api_key` header; the service ignores the header's presence and value (M-20).
-- Roles: none observable. `read:pets` versus `write:pets` cannot be demonstrated (PN-05, backlog
-  FUT-07).
+- Roles: none observable. `read:pets` versus `write:pets` cannot be demonstrated (PN-05).
 - Object identifiers in paths and bodies: `petId` (path, four operations) and `id` (body of
   `PUT /pet` and `POST /pet`). The `Pet` model has no owner field, so object-level authorization
   (BOLA) has nothing to check against a caller on this API; any caller can read or change any pet
@@ -422,7 +421,7 @@ range that was never created. JSON bodies, `Accept: application/json` unless sta
 | G11 | `PUT /pet` stores an out-of-set `status` and a pet without `name`, answering `200`. Reconfirmed by the write run | PN-06; W-16, W-17 |  PN-06, `LOCAL-8` |
 | G12 | `POST /pet` answers `500` for a wrong-type or missing `name`. **Revised by measurement:** the `500` comes from a missing `id` (W-01, W-22, W-31); with an `id`, a numeric or missing `name` is stored with `200` (W-18, W-19) | PN-01; W-01, W-18, W-19 |  PN-01, `LOCAL-9` |
 | G13 | `POST /pet/{petId}` `status` declares no value set, and no `404` is declared for an unknown pet. **Measured:** any status text is stored (W-12) and an unknown pet answers an undeclared `404` (W-13) | spec; W-12, W-13 |  PN-21, `LOCAL-8`; PN-23, `LOCAL-10` |
-| G14 | `422` "Validation exception" is declared on `PUT /pet` and `POST /pet` but never described; form encoding of nested `category` and `tags` is undefined. **Measured:** `422` never produced (W-38); invalid bodies are stored or answer `400`, `415` or `500`; nested form keys are dropped and `tags=` stores strings (W-34) | spec; W-16 to W-38 | PN-08, PN-18, PN-21 (searched, none) |
+| G14 | `422` "Validation exception" is declared on `PUT /pet` and `POST /pet` but never described; form encoding of nested `category` and `tags` is undefined. **Measured:** `422` never produced (W-38); invalid bodies are stored or answer `400`, `415` or `500`; nested form keys are dropped and `tags=` stores strings (W-34) | spec; W-16 to W-38 | PN-08, PN-18 (searched, none); PN-21, `LOCAL-8` |
 | G15 | `DELETE /pet/{petId}` declares no `404`; the answer for an unknown or already-deleted pet was open. **Measured:** `200` `Pet deleted` for both (W-44, W-45) | spec; W-43 to W-45 | PN-22 (searched, none) |
 | G16 | `uploadImage` body is not marked required while `400` "No file uploaded" is declared; the effect of an upload was unstated. **Measured:** no body answers `400` (W-39); an upload answers a `Pet` and appends a server file path to `photoUrls` (W-40) | spec; W-39 to W-42 |  PN-24, `LOCAL-11` |
 | G17 | `POST /pet` with an existing `id` replaces that pet with `200`; any caller can overwrite any pet | W-02, W-03 | PN-20 (searched, none) |
@@ -436,7 +435,8 @@ range that was never created. JSON bodies, `Accept: application/json` unless sta
 
 - Store and user operations (other features of the pack).
 - The public demo environment: read-only for this suite and not measured here.
-- Authorization matrices and BOLA: the service enforces no access (PN-05, backlog FUT-07).
+- Authorization matrices and BOLA: the service enforces no access; the VAmPI and Keycloak packs
+  show them (PN-05).
 - Rate limits and payload-size limits: no limit is stated by the contract or the owner
   (contract analysis section 7).
 

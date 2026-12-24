@@ -112,8 +112,8 @@ Where this API departs from its contract is recorded in [`docs/contract-notes.md
 The `pet-update` and `pet-search` registries are automated in full (backlog PET-05, PET-06),
 pet-search with the find-by-status and find-by-tags decision tables. In the others the specs
 automate a representative sample of the designed cases (`npm run coverage:status` counts them per
-status; backlog PET-02): every technique, layer and category tag in use, the `input-error` and
-`not-found` envelopes, the login decision table and the two actors. A
+status; backlog PET-02): every technique and category tag in use, every layer tag but `@sanity`, the
+`input-error` and `not-found` envelopes, the login decision table and the two actors. A
 `server-error` is never the expected answer; it shows only as the departure an armed known gap
 reproduces. The other cases stay `approved` as design examples.
 

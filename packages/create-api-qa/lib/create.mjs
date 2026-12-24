@@ -195,6 +195,9 @@ export function nextSteps({ dir, installed }) {
     'step 3, item 5). Until then the security policy, the code-of-conduct contact, the badges',
     "and the issue-form links in these files are the framework's:",
     `  ${COMMUNITY_FILES.join(', ')}`,
+    '',
+    'Also add your copyright line to NOTICE for what you add, and move REPO-01 to Done in',
+    'docs/backlog.md with the hash of your first commit.',
   ].join('\n');
 }
 

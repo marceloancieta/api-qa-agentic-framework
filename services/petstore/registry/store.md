@@ -93,8 +93,8 @@ quantity limits and information exposure.
   tag as a precaution for writes nobody has measured; the first isolated run shows whether they keep
   it.
 - **Actors**: `default` everywhere, `anonymous` for the inventory's declared `api_key` (PN-05). An
-  authorization matrix is out of scope (backlog FUT-07). No latency budget is declared, so no case
-  asserts one.
+  authorization matrix is out of scope: the VAmPI and Keycloak packs show it. No latency budget is
+  declared, so no case asserts one.
 
 ### Integrity questions, answered once for the feature
 

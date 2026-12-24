@@ -20,8 +20,9 @@
 // reports, the paths the e2e jobs upload), inside every zip archive among them (the trace.zip files,
 // at any depth) and inside the zip that Playwright's HTML report embeds as a base64 data URL. A
 // finding names the file (`archive!entry` inside an archive), the line, the rule and what matched:
-// the variable's name and the form, or the format. Never the value. Binary files that are not
-// archives (screenshots) are skipped, and their count is printed.
+// the variable's name and the form, or the format. Never the value. A pack declares a public text of
+// a credential's format in services/<pack>/artifact-scan-ignore.tsv (docs/quality-gates.md). Binary
+// files that are not archives (screenshots) are skipped, and their count is printed.
 //
 // Usage:
 //   node scripts/scan-artifacts.mjs [--dir <folder>]...   (default: the three folders above)

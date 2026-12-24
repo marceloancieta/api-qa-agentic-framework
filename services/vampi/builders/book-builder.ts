@@ -1,7 +1,7 @@
 // Test Data Builder for books (ADR 0007). Titles are unique across every user in VAmPI's storage and
 // books cannot be deleted, so every title carries a random suffix from the seeded faker. Replaying a
 // seed (QA_SEED) builds the same titles: against the same container the precondition then fails
-// with "Book Already exists!"; recreate the containers (`npm run vampi:up`) before a replay.
+// with "Book Already exists!"; recreate the database (`npm run vampi:up`) before a replay.
 import type { Faker } from '@faker-js/faker';
 
 export interface Book {

@@ -4,8 +4,9 @@ Five GitHub Actions workflows run the framework's checks against the example pac
 every pull request and every push to `main`, `drift.yml` once a day, and `dast.yml`, `perf.yml` and
 `diff.yml` once a week. Each starts the APIs it needs in Docker on the runner, the same way a
 contributor does (`npm run petstore:up`, `npm run vampi:up`, `npm run keycloak:up`,
-`npm run petstore:reference:up`). The other four workflows (CodeQL, the secret scan, the AI review,
-the publishing of `create-api-qa`) are in [CI security and review](ci-security.md). The commands they call are described in
+`npm run petstore:reference:up`). The other five workflows (CodeQL, the secret scan, the dependency
+audit, the AI review, the publishing of `create-api-qa`) are in
+[CI security and review](ci-security.md). The commands they call are described in
 [quality gates](quality-gates.md), [contract tooling](contract-tooling.md) and
 [test management](test-management.md); this page covers the order and the reasons. The `ci.yml`
 and `drift.yml` runs also exist as Jenkins pipelines ([Jenkins](#jenkins)).
@@ -34,6 +35,8 @@ flowchart LR
   subgraph ciWf["ci.yml"]
     title["title<br/>ADR 0008 title"]
     gatesJob["gates<br/>npm run gates"]
+    nodeCurrent["scripts on current Node<br/>script and hook suites"]
+    mutationDry["mutation dry run<br/>Stryker's initial test run"]
     e2e["e2e petstore<br/>suite, destructive lane,<br/>report, coverage, quality gate"]
     e2eVampi["e2e vampi<br/>fault detection on both modes,<br/>pack on secure, quality gate"]
     e2eKeycloak["e2e keycloak<br/>pack with OAuth 2.0<br/>client credentials"]
@@ -67,7 +70,11 @@ flowchart LR
 
   pr --> title
   pr --> gatesJob
+  pr --> nodeCurrent
+  pr --> mutationDry
   push --> gatesJob
+  push --> nodeCurrent
+  push --> mutationDry
   daily --> drift
   daily --> driftVampi
   daily --> driftKeycloak
@@ -374,6 +381,10 @@ e2e jobs scan the artifact before uploading it, so a failed run with a real `API
 job and uploads nothing instead of publishing the key (GATE-35). Set `QA_TRACE: off` on the job
 before setting `API_KEY`, so that a failure still leaves an artifact to read.
 
+**`drift.yml`, `Jenkinsfile` and `Jenkinsfile.drift` do not run that scan**, and all three upload or
+archive the same folders. With a real key there, `QA_TRACE: off` is what keeps it out of the traces:
+set it on the `drift` job, or in the environment of the Jenkins agent, before adding the key.
+
 ### Reporting to Allure TestOps
 
 By default `e2e` reports the run to the tool in qa-config (the example's `local` store). To send it
@@ -401,8 +412,8 @@ credential holding the token), `ALLURE_ENDPOINT` and `ALLURE_PROJECT_ID` ([Jenki
 ## Artifacts
 
 Each job uploads one artifact, even when a step failed, and keeps it for 14 days. The three e2e
-jobs upload it only when `npm run scan:artifacts` found no credential in it (GATE-35); the lane
-workflows below do not scan theirs yet.
+jobs upload it only when `npm run scan:artifacts` found no credential in it (GATE-35); the others
+do not scan theirs ([before a real secret is used](#secrets-and-variables)).
 
 | Artifact | Holds |
 |---|---|
@@ -476,6 +487,7 @@ What `act` does not reproduce:
 | Job or step | Why |
 |---|---|
 | Upload reports | `act`'s artifact server lacks the `upload-artifact` v7 protocol; the step is skipped when `ACT` is set. The reports stay in the job container. |
+| `ci.yml` `node-current`, `mutation-dry-run` | not tried under `act`. Like `gates`, they need only git and Node; on the host, run their npm scripts instead (`npm run test:hooks`, `test:scripts`, `mutation:dry-run`) |
 | `ci.yml` `e2e-vampi`, `e2e-keycloak`, `drift.yml` `drift-vampi` | not tried under `act`: both VAmPI modes and Keycloak publish their ports on `127.0.0.1` only, so `host.docker.internal` does not reach them, and `.actrc` sets no `QA_VAMPI_*` or `QA_KEYCLOAK_*` overrides |
 | `dast.yml`, `perf.yml`, `diff.yml` | not tried under `act`: each starts ZAP, k6 or the reference Petstore with `docker compose` from inside the job, and the reference also binds `127.0.0.1`. Run the lanes on the host instead (`npm run lanes:dast`, `lanes:perf`, `lanes:diff`) |
 | `codeql.yml` | needs GitHub code scanning to receive the results |

@@ -32,9 +32,10 @@ Two calls look like writes and are not:
   system under test; every other call stays read-only.
 - **The lanes are execution.** The DAST, performance and differential lanes send traffic no spec
   wrote. They run in execution mode, under the same environment rules as the suite: a DAST scan
-  writes, so it runs only where the pack's entry has `allow_writes: true` and its `recovery` runs
-  afterwards; the performance and differential lanes send only `GET` requests. The fault-detection
-  lane runs the suite as written on two environments, and writes what its specs write.
+  writes, so it runs only where the pack's entry has `allow_writes: true`, and the entry's
+  `recovery`, when it names one, runs afterwards; the performance and differential lanes send only
+  `GET` requests. The fault-detection lane runs the suite as written on two environments, and writes
+  what its specs write.
 
 Every phase ends at a **review gate**: the skill shows what it produced and waits for approval
 before the next phase starts. A gate is skipped only when the user says so for that step.

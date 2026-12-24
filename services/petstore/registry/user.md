@@ -65,7 +65,7 @@ they point at, so the same id means the same rule in all three files.
   `<UNKNOWN_USERNAME>` reads `404`, so a later `500` is the case's own.
 - **Actors** are `default` and `anonymous` only. The service enforces no credential (PN-05,
   by-design), so object-level authorization (one user acting on another's record) cannot be shown
-  on this API; that matrix belongs to backlog FUT-07. Cases here never assert against PN-05.
+  on this API; the VAmPI and Keycloak packs show that matrix. Cases here never assert against PN-05.
 
 ## Probes left uncovered
 

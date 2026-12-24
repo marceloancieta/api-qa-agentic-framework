@@ -42,7 +42,8 @@ a known gap linked to its tracker issue.
 
 PN-07 to PN-16 were measured read-only at intake on 2026-10-10. PN-17 to PN-25 and the revised
 PN-01 come from an execution-mode run the same day that wrote only to records it created and deleted
-them afterwards; PN-19 needed a restart of the service. The feature contracts in
+them afterwards; PN-19 needed a restart of the service. PN-26 was seen in e2e runs of the suite and
+reproduced locally on 2026-10-12 (`LOCAL-5`). The feature contracts in
 [`features/`](features/) hold the full measurements. PN-27 and PN-28 come from the DAST lane on
 2026-10-13: its scan writes to the local image only, and the pack's recovery restarts the image
 afterwards. PN-29 comes from the differential lane on 2026-10-14, read-only, which compared

@@ -33,6 +33,9 @@
  *
  * With `--seeds`, `--repeat-each` is 2 unless given: the fewest repeats that can disagree.
  *
+ * `--quarantine-report` adds what to change in the specs: flaky tests to quarantine and quarantined
+ * ones to release. `npm run lanes:flake` always passes it.
+ *
  * The selection runs in every pack's project (`api-*`), or in one pack's (`api-<pack>`) with
  * `--service`; an explicit `--project` replaces either.
  *

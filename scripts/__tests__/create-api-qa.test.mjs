@@ -269,6 +269,8 @@ test('the next steps name every community file a project must make its own, as t
     assert.ok(readFileSync(join(REPO_ROOT, file), 'utf8').length > 0, `${file} exists`);
   }
   assert.match(steps, /step 3, item 5/);
+  assert.match(steps, /copyright line to NOTICE/);
+  assert.match(steps, /move REPO-01 to Done/);
 });
 
 test('publishing refuses a package without its release files or built from another tag', () => {

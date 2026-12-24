@@ -43,8 +43,9 @@ every refused request is followed by a read that shows nothing changed.
   are always filtered by `username` with `exact=true`, so another case's users never change a
   result. The three service-account users are shared records: TC-USERS-34 reads them, no case
   changes them.
-- **Writes are unmeasured** at intake: A1 to A3 of the contract are confirmed or refuted by the
-  first spec run, and a case that the run contradicts goes back to `draft` with a note here.
+- **Writes** were unmeasured at intake; the
+  [first spec run](../docs/features/users.md#writes-measured-by-the-spec-run) measured them, and
+  every answer matched its case.
 - **Errors** have three shapes (KN-07); every error case asserts its envelope from the pack's
   catalogue, which `qa-automate` writes.
 
@@ -144,7 +145,7 @@ every refused request is followed by a read that shows nothing changed.
 - **Request**: `POST /users` as `viewer` with `<USERNAME>`.
 - **Expected**: `403` with the `error` envelope (spec; A1).
 - **Verification**: an exact `username` search as `admin` answers `[]`, so nothing was created.
-- **Tags**: `@regression @security`.
+- **Tags**: `@regression @security @data-integrity`.
 
 ### TC-USERS-08
 
@@ -165,15 +166,16 @@ every refused request is followed by a read that shows nothing changed.
 
 - **Request**: `POST /users` as `admin` with `<USERNAME>` and `enabled: "yes"` (a string where the
   schema has a boolean).
-- **Expected**: `400` with an error envelope (spec declares `400`; the answer is unmeasured, and a
-  different status is recorded as a contract note).
+- **Expected**: `400` with an error envelope (spec declares `400`; measured by the spec run,
+  KN-07).
 - **Verification**: the exact `username` search answers `[]`.
 - **Tags**: `@regression`.
 
 ### TC-USERS-11
 
 - **Request**: `POST /admin/realms/<UNKNOWN_REALM>/users` as `admin` with `<USERNAME>`.
-- **Expected**: `404` with the `error` envelope (M-11 for the read; unmeasured for the write).
+- **Expected**: `404` with the `error` envelope (M-11 for the read; the write measured by
+  the spec run).
 - **Verification**: the exact `username` search in `qa` answers `[]`.
 - **Tags**: `@regression @contract-drift`.
 
@@ -265,7 +267,7 @@ every refused request is followed by a read that shows nothing changed.
 - **Request**: `PUT /users/<USER_ID>` as `viewer` with another `firstName`.
 - **Expected**: `403` with the `error` envelope (spec; A1).
 - **Verification**: the read-back as `admin` still shows `<FIRST_NAME>`.
-- **Tags**: `@regression @security`.
+- **Tags**: `@regression @security @data-integrity`.
 
 ### TC-USERS-22
 
@@ -281,14 +283,14 @@ every refused request is followed by a read that shows nothing changed.
 - **Preconditions**: `admin` creates `<USERNAME>` disabled (`enabled: false`), so an applied `"yes"`
   would show in the read-back.
 - **Request**: `PUT /users/<USER_ID>` as `admin` with `enabled: "yes"`.
-- **Expected**: `400` with an error envelope (spec; unmeasured, as TC-USERS-10).
+- **Expected**: `400` with an error envelope (spec; measured by the spec run, KN-07).
 - **Verification**: the read-back equals the representation before the request.
 - **Tags**: `@regression @data-integrity`.
 
 ### TC-USERS-24
 
 - **Request**: `PUT /users/<UNKNOWN_ID>` as `admin` with a valid representation.
-- **Expected**: `404` with the `error` envelope (KN-02; unmeasured for the write).
+- **Expected**: `404` with the `error` envelope (KN-02; measured by the spec run).
 - **Verification**: response only; no user was created under the username sent (exact search).
 - **Tags**: `@regression @contract-drift`.
 
@@ -313,7 +315,7 @@ every refused request is followed by a read that shows nothing changed.
 - **Request**: `DELETE /users/<USER_ID>` as `viewer`.
 - **Expected**: `403` with the `error` envelope (spec; A1).
 - **Verification**: `GET /users/<USER_ID>` as `admin` still answers `200`.
-- **Tags**: `@regression @security`.
+- **Tags**: `@regression @security @data-integrity`.
 
 ### TC-USERS-28
 
@@ -329,12 +331,12 @@ every refused request is followed by a read that shows nothing changed.
 - **Request**: `DELETE /users/<USER_ID>` as `no-role`.
 - **Expected**: `403` with the `error` envelope (spec; A1).
 - **Verification**: `GET /users/<USER_ID>` as `admin` still answers `200`.
-- **Tags**: `@regression @security`.
+- **Tags**: `@regression @security @data-integrity`.
 
 ### TC-USERS-30
 
 - **Request**: `DELETE /users/<UNKNOWN_ID>` as `admin`.
-- **Expected**: `404` with the `error` envelope (KN-02; unmeasured).
+- **Expected**: `404` with the `error` envelope (KN-02; measured by the spec run).
 - **Verification**: response only.
 - **Tags**: `@regression @contract-drift`.
 
@@ -348,7 +350,7 @@ Beyond the floor: the contract declares no security scheme and no `401` (KN-01, 
 - **Expected**: `401` with the `error` envelope `HTTP 401 Unauthorized` each (M-01; A1 for the
   writes).
 - **Verification**: the read-back as `admin` shows `<USERNAME>` unchanged and no other user created.
-- **Tags**: `@regression @security @contract-drift`.
+- **Tags**: `@regression @security @contract-drift @data-integrity`.
 
 ### TC-USERS-32
 

@@ -14,9 +14,10 @@ that owns the detail.
 | `playwright.config.ts` | The `unit` project, one `preflight-<pack>` and one `api-<pack>` project per pack, the `auth-live` project under `npm run auth:live` only, the reporters, and the switches read from the environment. | rarely |
 | `scripts/` | Every command behind `package.json`: contract tooling, linters, lanes, the quality gate, the pack scaffolder and remover, the `create-api-qa` package builder, the test-management (`scripts/tm/`) and tracker (`scripts/tracker/`) adapters. Shared code is in `scripts/lib/`, tests in `scripts/__tests__/`, linter and contract fixtures in `scripts/__fixtures__/`, and the fixed k6 script of the performance lane in `scripts/k6/`. | when a check or a tool changes |
 | `packages/create-api-qa/` | The `npm create api-qa` package, which creates a project from a framework release; its release files are written by `npm run create:build` and never tracked. | at a release |
-| `services/<pack>/` | One API under test: its contract, clients, builders, flows, decision tables, registries, feature contracts, contract notes and specs, and optionally its DAST, performance and differential-lane files. The pack's `README.md` is its map. | with every feature you test |
+| `services/<pack>/` | One API under test: its contract, clients, builders, flows, decision tables, registries, feature contracts, contract notes and specs, and optionally its DAST, performance, differential and fault-detection lane files. The pack's `README.md` is its map. | with every feature you test |
 | `docker-compose.yml` | The local APIs (the Petstore, VAmPI in its secure and vulnerable modes, Keycloak with the realm `services/keycloak/realm/` imports), the earlier Petstore release the differential lane compares with (behind the profile `diff`) and the tools of the DAST and performance lanes (ZAP and k6, behind the profiles `dast` and `perf`), each pinned ([ADR 0010](adr/0010-container-lanes.md)). | when an image or a pack changes |
-| `reports/` | Untracked outputs: the lanes' reports (`dast/`, `perf/`, `diff/`), the mutation report (`mutation/`), the quality gate's verdict, test-management runs (`tm/`), the single-file Allure report. | every run; never committed |
+| `reports/` | Untracked outputs: the lanes' reports (`dast/`, `perf/`, `diff/`, `faults/`), the mutation report (`mutation/`), the triage of a run (`triage/`), verified coverage (`coverage/`), the evals' reports (`evals/`), the quality gate's verdict, test-management runs (`tm/`), the single-file Allure report. | every run; never committed |
+| `evals/` | The evals of the agents: today the graders of `qa-design` output, their calibration and the live runs ([README](../evals/qa-design/README.md)). | when a skill they grade, or a grader, changes |
 | `schemas/` | The JSON schema of qa-config. | when a configuration key is added |
 | `qa-config.example.json` | The example configuration: environments with one entry per pack (base URL, contract URL, auth, actors), test-management and tracker providers, policies, quality gate. A per-machine `qa-config.json` overrides it. | when a key is added |
 | `.claude/` | The agentic process: `rules/`, `skills/`, `agents/`, `hooks/` and their registration in `settings.json`. | when the process changes |
@@ -30,7 +31,8 @@ inside a pack (specs over flows over actors over clients) are explained in
 [the service-pack rule](../.claude/rules/service-packs.md) and in
 [the Petstore pack's README](../services/petstore/README.md). The second pack,
 [VAmPI](../services/vampi/README.md), shows what changes for an API with login, several actors and
-a known vulnerability, and it is the example for the DAST rule and exclusion files. The third,
+a known vulnerability, and it is the example for the DAST rule and exclusion files and for
+`faults.json`, the faults its suite must detect. The third,
 [Keycloak](../services/keycloak/README.md), gets its tokens with OAuth 2.0 client credentials from
 the identity provider it tests, shows an authorization matrix of roles and is the example for
 `dast-params.json`, the values ZAP sends for path parameters. The Petstore is the example for the
@@ -164,7 +166,7 @@ Two consequences you will meet early:
   local containers. Run `npm run vampi:up` again before the VAmPI specs; the lane restarts the
   Petstore and Keycloak itself through their `recovery`.
 - **The lanes log in without Playwright.** Against a fresh VAmPI, run `npm run vampi:users` before
-  `lanes:dast` or `lanes:perf`; the specs register their users themselves
+  `lanes:dast`, `lanes:perf` or `lanes:diff`; the specs register their users themselves
   ([VAmPI README](../services/vampi/README.md)).
 - **Inside a container, `localhost` is the container.** The DAST and performance lanes rewrite a
   loopback base URL to the compose service that publishes its port, or to `host.docker.internal`,

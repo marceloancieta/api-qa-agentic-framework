@@ -15,7 +15,7 @@
       "field_paths": []
     },
     "server-error": {
-      "description": "Unhandled failure. The message carries a log reference, not a cause. Observed for a body whose field has the wrong JSON type, where a 400 would be expected.",
+      "description": "Unhandled failure. The message carries a log reference, not a cause. Observed for a pet body without an id, where a 400 would be expected (PN-01).",
       "status": [500],
       "content_type": "application/json",
       "schema": {
@@ -29,7 +29,7 @@
       "field_paths": []
     },
     "not-found": {
-      "description": "Handler-level miss (pet, order or user). Plain text body, served with an XML content type.",
+      "description": "Handler-level miss (pet, order or user). Plain text body, served with an XML content type unless the request asks for JSON (PN-02).",
       "status": [404],
       "content_type": "application/xml",
       "schema": { "type": "string", "minLength": 1 },
