@@ -71,14 +71,19 @@ jobs:
       - name: Gates
         run: npm run gates
 
-  # `engines` accepts any Node from 22 on, and the gates run the Node of .nvmrc. The script suites
-  # also run on the current release, so a changed default of Node shows here before a contributor
-  # on that release meets it in the pre-push hook (GATE-34). Not a required check: a new Node
-  # release can break it on a day nothing in the repository changed.
-  node-current:
-    name: scripts (node current)
+  # The gates run the Node of .nvmrc, and `engines` accepts a range. The script suites also run on the
+  # oldest release of that range, where `--engine-strict` fails the install when a dependency needs a
+  # newer one (CORE-21), and on the current release, so a changed default of Node shows here before a
+  # contributor on that release meets it in the pre-push hook (GATE-34). Not required checks: a new
+  # Node release can break one on a day nothing in the repository changed.
+  node-range:
+    name: scripts (node ${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.18.0', current]
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -86,14 +91,14 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Set up the current Node release
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: current
+          node-version: ${{ matrix.node }}
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --engine-strict
 
       - name: Script and hook suites
         run: |
@@ -113,7 +118,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The full history, as `gates` and `node-current` check out for the same suites.
+          # The full history, as `gates` and `node-range` check out for the same suites.
           fetch-depth: 0
 
       - name: Set up Node from .nvmrc

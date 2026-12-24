@@ -55,7 +55,8 @@ in it.
 
 **You need:**
 
-- Node.js at the major version in `.nvmrc` (with nvm, `nvm use` reads it);
+- Node.js at the major version in `.nvmrc` (with nvm, `nvm install` reads it), in the range that
+  `engines` in `package.json` accepts;
 - Docker with Compose v2, for the local Petstore container (and later for VAmPI, Keycloak, ZAP
   and k6);
 - git. [gitleaks](https://github.com/gitleaks/gitleaks) is needed only once you install the git
