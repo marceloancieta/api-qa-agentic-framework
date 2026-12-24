@@ -58,6 +58,8 @@
     "lint:qa": "npm run lint:harness && npm run lint:suite && npm run lint:docs && npm run lint:layers && npm run lint:self-test",
     "coverage:status": "node scripts/coverage-status.mjs",
     "coverage:verified": "node scripts/verified-coverage.mjs",
+    "eval:design:calibrate": "node evals/qa-design/calibrate.mjs",
+    "eval:design:live": "node evals/qa-design/live.mjs",
     "triage": "node scripts/triage.mjs",
     "traceability": "node scripts/traceability.mjs",
     "traceability:write": "node scripts/traceability.mjs --write",

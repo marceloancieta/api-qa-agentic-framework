@@ -294,6 +294,10 @@ None of these is needed for a green run. Turn on what your project uses.
 - **Mutation testing.** `npm run mutation` runs Stryker over the framework's own libraries. It is
   slow, so it runs on demand rather than in the gates; its report feeds the quality gate's mutation
   score ([mutation testing](docs/quality-gates.md#mutation-testing)).
+- **Evals of the design agent.** `npm run eval:design:calibrate` checks the graders of `qa-design`
+  output on seeded defects, and `npm run eval:design:live` grades fresh designs. The model judge and
+  the live mode cost model usage, so they run on demand
+  ([evals of the design agent](evals/qa-design/README.md)).
 
 ## Documentation
 

@@ -101,7 +101,8 @@ export function parseDetails(lines) {
       current.fields[field] = bullet[2];
     } else if (field && /^\s+\S/.test(text)) {
       current.fields[field] += ` ${text.trim()}`;
-    } else {
+    } else if (text.trim() !== '') {
+      // A blank line does not end a bullet: an indented table or paragraph after it is still its text.
       field = null;
     }
   });

@@ -34,6 +34,7 @@ Each fact below has one owner. Other files link to it or name it; they never res
 | The classes of a failed result and their rules | `scripts/lib/triage.mjs`; meaning in `docs/quality-gates.md` |
 | Auth strategies | `helpers/auth.ts` (`createAuth`); config shape in `schemas/qa-config.schema.json` |
 | Where an API departs from its contract | `services/<pack>/docs/contract-notes.md` |
+| What the graders of `qa-design` output check | `evals/qa-design/lib/`; meaning in `evals/qa-design/README.md` |
 | Whether a cited issue is still open | the tracker itself, re-read by `npm run cited:status` (L-11) |
 
 A disagreement between two files about a fact missing from this table means the table needs a new row.
@@ -72,6 +73,7 @@ A disagreement between two files about a fact missing from this table means the 
 | `docs/references/bug-reporting.md` or `docs/references/defect-rubric.md` | `qa-report-bug`, the registry rule's Defect column, `cited-status` |
 | `docs/references/contract-analysis.md` | `qa-intake`, `qa-design`, `docs/templates/feature-contract.md` |
 | a phase skill | `CLAUDE.md` (the pipeline table), the skills before and after it |
+| `qa-design`, or the reviewed Petstore `store` registry | the designer's prompt in `evals/qa-design/live.mjs`, the mutants in `evals/qa-design/lib/mutants.mjs` |
 | an agent in `.claude/agents/` | `CLAUDE.md` (the agents table), the skills that launch it, `scripts/__tests__/agent-guide.test.mjs` |
 | `.githooks/`, or when the gates must run | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` (step 3 and the hooks table), `README.md`, `docs/onboarding.md`, `docs/quality-gates.md`, `docs/guides/add-a-test-case.md` |
 | `docs/templates/service-skill.md` or `SKILL_PHASES` in `scripts/lint-docs.mjs` | `scripts/scaffold-service.mjs`, `qa-intake`, `qa-design`, `qa-automate`, `docs/guides/add-a-service-pack.md` |
@@ -79,7 +81,7 @@ A disagreement between two files about a fact missing from this table means the 
 | a community file (`SECURITY.md`, `CODE_OF_CONDUCT.md`, the README badges, `.github/ISSUE_TEMPLATE/`) | `scripts/__tests__/community-files.test.mjs`, step 5 of the adoption pull request in `docs/guides/adopt-the-template.md`, the "Then" list of `packages/create-api-qa/README.md` |
 | an error message of `helpers/` or `fixtures/`, or the attachment names in `helpers/evidence.ts` | the patterns of `scripts/lib/triage.mjs` and its fixture suite in `scripts/__fixtures__/triage/` |
 | the attachment names or the record shape in `helpers/evidence.ts` | `scripts/lib/verified-coverage.mjs`, which reads the exchanges of a run from them |
-| how a registry writes **Request** and **Expected** (`docs/templates/registry.md`) | `scripts/lib/claims.mjs`, which reads the claims from them, and `npm run coverage:verified` on a run |
+| how a registry writes **Request** and **Expected** (`docs/templates/registry.md`) | `scripts/lib/claims.mjs`, which reads the claims from them, `npm run coverage:verified` on a run, and `npm run eval:design:calibrate` |
 | a variable in `.env.example` or qa-config | `README.md` setup, the docs that name it, `schemas/qa-config.schema.json` |
 | an auth strategy in `helpers/auth.ts` | `helpers/config.ts` (`AuthConfig`, `requiredEnvVars`), `scripts/lib/auth-tokens.mjs` (`variablesOf` and `laneCredential`, for the lanes), `scripts/perf-lane.mjs` (`TOKEN_TYPES`), `schemas/qa-config.schema.json`, `docs/guides/add-a-service-pack.md` (the strategy table), `scripts/scaffold-service.mjs` (the `auth` it suggests), `docs/quality-gates.md` (credentials in the lanes) |
 
