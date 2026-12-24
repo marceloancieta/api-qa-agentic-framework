@@ -33,6 +33,51 @@ def nativePath(String path) {
   return isUnix() ? path : path.replace('/', '\\')
 }
 
+// False from the first artifact scan that finds a credential, or cannot run (CI-23). Only the two
+// functions below touch it: a closure that assigns a field sets a variable of the script instead.
+@Field boolean scansPassed = true
+
+/** Whether the build may archive and publish: no artifact scan has failed so far. */
+def publishable() {
+  return scansPassed
+}
+
+/**
+ * Scans what the build would publish (docs/quality-gates.md, credentials in what a run publishes). A
+ * finding fails the build and stops the publishing. The flag is down while the scan runs, so an
+ * aborted scan never leaves it up.
+ */
+def scanArtifacts() {
+  boolean before = scansPassed
+  scansPassed = false
+  boolean passed = shell(returnStatus: true, 'npm run scan:artifacts') == 0
+  scansPassed = before && passed
+  if (!passed) {
+    catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+      error('The artifact scan did not pass, so this build archives and publishes nothing.')
+    }
+  }
+}
+
+/**
+ * Runs a pack's steps, then keeps the logs of its services when something failed, and scans. The scan
+ * searches for the values of the pack's credentials, which only the environment around this call
+ * holds: a scan in the post steps could not see them.
+ */
+def scanned(String pack, String services, Closure body) {
+  boolean completed = false
+  try {
+    body()
+    completed = true
+  } finally {
+    if (!completed || currentBuild.currentResult == 'FAILURE') {
+      writeFile(file: 'reports/.keep', text: '')
+      shell(returnStatus: true, "docker compose logs --no-color ${services} > ${nativePath("reports/${pack}.log")} 2>&1")
+    }
+    scanArtifacts()
+  }
+}
+
 // Set once the suite starts; the post steps publish results only then.
 @Field boolean suiteRan = false
 
@@ -109,52 +154,59 @@ pipeline {
       steps {
         script {
           withApiEnvironment {
-            // docker compose rather than a sidecar: the destructive lane's recovery is
-            // `docker compose restart petstore` (qa-config
-            // api.environments.local.packs.petstore.recovery).
-            timeout(time: 5, unit: 'MINUTES') {
-              shell 'npm run petstore:up'
-            }
+            scanned('petstore', 'petstore') {
+              // docker compose rather than a sidecar: the destructive lane's recovery is
+              // `docker compose restart petstore` (qa-config
+              // api.environments.local.packs.petstore.recovery).
+              timeout(time: 5, unit: 'MINUTES') {
+                shell 'npm run petstore:up'
+              }
 
-            // Only the pack whose service this build starts; its preflight project runs first and,
-            // when it fails, none of its cases runs. A failing suite marks the build failed but the
-            // steps below still run, as in the GitHub workflow.
-            suiteRan = true
-            withEnv(reportsOf('petstore')) {
+              // Only the pack whose service this build starts; its preflight project runs first and,
+              // when it fails, none of its cases runs. A failing suite marks the build failed but the
+              // steps below still run, as in the GitHub workflow.
+              suiteRan = true
+              withEnv(reportsOf('petstore')) {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  shell 'npx playwright test --project=api-petstore'
+                }
+              }
+
+              // Last, and only after the shared run: each @destructive case alone, then the recovery.
+              // The lane gives every case its own report next to these names.
+              withEnv(reportsOf('petstore-destructive')) {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  shell 'npm run lanes:destructive -- --service petstore'
+                }
+              }
+
+              // Before the test-management tool receives the results.
+              scanArtifacts()
+
+              // The `local` tool keeps its definitions in reports/tm/local, which is not tracked, so a
+              // fresh workspace starts empty: rebuild them from the registries before reporting.
+              String provider = shell(returnStdout: true,
+                'node -p "require(\'./qa-config.example.json\').test_management.provider"').trim()
+              if (!setting('ALLURE_TOKEN_CREDENTIALS_ID') && !fileExists('qa-config.json') && provider == 'local') {
+                shell 'npm run tm:publish -- --service petstore'
+              }
+
+              if (publishable()) {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  withTestManagement {
+                    shell 'npm run tm:report -- --service petstore'
+                  }
+                }
+              }
               catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                shell 'npx playwright test --project=api-petstore'
+                shell 'npm run coverage:status'
               }
-            }
-
-            // Last, and only after the shared run: each @destructive case alone, then the recovery.
-            // The lane gives every case its own report next to these names.
-            withEnv(reportsOf('petstore-destructive')) {
               catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                shell 'npm run lanes:destructive -- --service petstore'
+                shell 'npm run coverage:verified -- --service petstore'
               }
-            }
-
-            // The `local` tool keeps its definitions in reports/tm/local, which is not tracked, so a
-            // fresh workspace starts empty: rebuild them from the registries before reporting.
-            String provider = shell(returnStdout: true,
-              'node -p "require(\'./qa-config.example.json\').test_management.provider"').trim()
-            if (!setting('ALLURE_TOKEN_CREDENTIALS_ID') && !fileExists('qa-config.json') && provider == 'local') {
-              shell 'npm run tm:publish -- --service petstore'
-            }
-
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              withTestManagement {
-                shell 'npm run tm:report -- --service petstore'
+              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                shell 'npm run quality:gate'
               }
-            }
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              shell 'npm run coverage:status'
-            }
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              shell 'npm run coverage:verified -- --service petstore'
-            }
-            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-              shell 'npm run quality:gate'
             }
           }
         }
@@ -168,12 +220,14 @@ pipeline {
       steps {
         script {
           withVampiUsers {
-            timeout(time: 5, unit: 'MINUTES') {
-              shell 'npm run vampi:up'
-            }
-            withEnv(['QA_KEEP_RESULTS=1'] + reportsOf('vampi')) {
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                shell 'npx playwright test --project=api-vampi'
+            scanned('vampi', 'vampi-secure vampi-vulnerable') {
+              timeout(time: 5, unit: 'MINUTES') {
+                shell 'npm run vampi:up'
+              }
+              withEnv(['QA_KEEP_RESULTS=1'] + reportsOf('vampi')) {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  shell 'npx playwright test --project=api-vampi'
+                }
               }
             }
           }
@@ -188,12 +242,14 @@ pipeline {
       steps {
         script {
           withKeycloakClients {
-            timeout(time: 5, unit: 'MINUTES') {
-              shell 'npm run keycloak:up'
-            }
-            withEnv(['QA_KEEP_RESULTS=1'] + reportsOf('keycloak')) {
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                shell 'npx playwright test --project=api-keycloak'
+            scanned('keycloak', 'keycloak') {
+              timeout(time: 5, unit: 'MINUTES') {
+                shell 'npm run keycloak:up'
+              }
+              withEnv(['QA_KEEP_RESULTS=1'] + reportsOf('keycloak')) {
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  shell 'npx playwright test --project=api-keycloak'
+                }
               }
             }
           }
@@ -209,10 +265,15 @@ pipeline {
           // One index.html that opens from disk (allurerc.mjs), archived with the reports, so the
           // report needs no Allure plugin; PUBLISH_ALLURE adds the plugin's view on top.
           shell(returnStatus: true, 'npm run report:html')
-          junit(testResults: 'reports/junit-*.xml', allowEmptyResults: true)
           if (fileExists('reports/quality-gate.md')) {
             echo readFile('reports/quality-gate.md')
           }
+        }
+        // Once more over everything, for the credential formats: the report above is new, and a build
+        // that stopped early never scanned.
+        scanArtifacts()
+        if (suiteRan && publishable()) {
+          junit(testResults: 'reports/junit-*.xml', allowEmptyResults: true)
           if (params.PUBLISH_ALLURE) {
             try {
               allure(results: [[path: 'allure-results']])
@@ -222,15 +283,9 @@ pipeline {
             }
           }
         }
-      }
-      archiveArtifacts(artifacts: 'reports/**, playwright-report/**, allure-results/**', allowEmptyArchive: true)
-    }
-    failure {
-      script {
-        shell(returnStatus: true, "docker compose logs --no-color petstore > ${nativePath('reports/petstore.log')} 2>&1")
-        shell(returnStatus: true, "docker compose logs --no-color vampi-secure vampi-vulnerable > ${nativePath('reports/vampi.log')} 2>&1")
-        shell(returnStatus: true, "docker compose logs --no-color keycloak > ${nativePath('reports/keycloak.log')} 2>&1")
-        archiveArtifacts(artifacts: 'reports/petstore.log, reports/vampi.log, reports/keycloak.log', allowEmptyArchive: true)
+        if (publishable()) {
+          archiveArtifacts(artifacts: 'reports/**, playwright-report/**, allure-results/**', allowEmptyArchive: true)
+        }
       }
     }
     cleanup {
