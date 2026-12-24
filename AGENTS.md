@@ -64,5 +64,6 @@ A request that needs both is split, and each half stops at its own gate.
 | which pack and environment | `.claude/rules/service-packs.md` |
 | a system that does not answer | `.claude/rules/reachability.md` |
 | defect classes and severity | [`docs/references/defect-rubric.md`](docs/references/defect-rubric.md) |
+| how the cases `qa-design` writes are graded | [`evals/qa-design/README.md`](evals/qa-design/README.md) |
 | the lessons behind the checks | [`docs/lessons-learned.md`](docs/lessons-learned.md) |
 | open work | [`docs/backlog.md`](docs/backlog.md) |

@@ -28,10 +28,12 @@ A comment that restates one of these is noise; when one fails, CI already says s
   `scripts/commit-title.mjs` on every pull request's title.
 - **The end-to-end jobs** of `.github/workflows/ci.yml`: each pack's suite, the Petstore's
   destructive lane and the quality gate, the fault-detection lane, which checks that the VAmPI
-  suite detects the vulnerable mode's flaw, and `npm run scan:artifacts` on what each job reports and uploads (a
-  credential in the results, traces or reports fails the job and skips the upload; every workflow that
-  uploads runs it, which `scripts/__tests__/artifact-upload.test.mjs` checks); and the DAST, performance and differential workflows (`dast.yml`,
-  `perf.yml`, `diff.yml`) on pull requests that touch them.
+  suite detects the vulnerable mode's flaw.
+- **The lane workflows**: the DAST scans (`dast.yml`) on every pull request; the performance and
+  differential lanes (`perf.yml`, `diff.yml`) on pull requests that touch their `paths`.
+- **The artifact scan**: every job that uploads runs `npm run scan:artifacts` first, and a credential
+  in the results, traces or reports fails the job and skips the upload. A workflow that uploads
+  without it fails `scripts/__tests__/artifact-upload.test.mjs`.
 - **`.github/workflows/codeql.yml`**: CodeQL `security-extended` queries on the JavaScript and
   TypeScript code.
 - **`.github/workflows/secret-scan.yml`**: gitleaks over the full history.
@@ -69,7 +71,8 @@ Each area has an id for the report.
 6. **`workflow-security`: GitHub Actions.** `pull_request_target` or `workflow_run` with secrets;
    `${{ github.event.* }}` text interpolated into `run:` or a prompt; an action not pinned by full
    commit SHA with its version in a comment; `permissions` broader than the job needs, or anything
-   beyond `contents: read` at the top level; secrets available to steps that run pull-request code;
+   beyond `contents: read` at the top level, unless a comment beside it gives the reason and
+   `docs/ci.md` or `docs/ci-security.md` states it (`actions: read` in `perf.yml`); secrets available to steps that run pull-request code;
    `persist-credentials` left on; a downloaded binary without a pinned checksum.
 7. **`hook-security`: Claude Code hooks, rules and settings.** A hook that allows what it could not
    evaluate (fails open); a shell-form registration instead of the exec form

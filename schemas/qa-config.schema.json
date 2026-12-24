@@ -45,7 +45,7 @@
       "required": ["provider"],
       "properties": {
         "provider": {
-          "description": "Adapter under scripts/tm/adapters/<provider>.",
+          "description": "Adapter under scripts/tm/adapters/<provider>. testrail is documented only: its adapter must be written first (docs/test-management.md, \"Writing an adapter\").",
           "enum": ["allure-report", "local", "allure-testops", "testrail"]
         },
         "options": {
@@ -64,7 +64,7 @@
             "properties": {
               "options": {
                 "type": "object",
-                "description": "Every option falls back to an environment variable: ALLURE_ENDPOINT, ALLURE_PROJECT_ID, and the token in ALLURE_TOKEN.",
+                "description": "endpoint and project_id fall back to ALLURE_ENDPOINT and ALLURE_PROJECT_ID; the token is read from the variable token_env names (default ALLURE_TOKEN). The other options have defaults.",
                 "additionalProperties": false,
                 "properties": {
                   "endpoint": { "type": "string", "format": "uri" },
@@ -263,7 +263,7 @@
           }
         },
         "p95_latency": {
-          "description": "95th percentile of latency in milliseconds. k6-summary: every request of the performance lane (npm run lanes:perf). allure-results: API case durations (Allure start/stop), per test case, not per request.",
+          "description": "95th percentile of latency in milliseconds. k6-summary: every request of the performance lane (npm run lanes:perf), and each operation with a budget in the pack's perf.json on its own p95. allure-results: API case durations (Allure start/stop), per test case, not per request.",
           "type": "object",
           "additionalProperties": false,
           "required": ["fail_above_ms"],
@@ -476,7 +476,7 @@
           "default": false
         },
         "recovery": {
-          "description": "How the destructive lane brings the service back after each @destructive case: a shell command (for a local container, a restart) and how long to wait for the API to answer again.",
+          "description": "How the service is brought back after each @destructive case (destructive lane) and after a DAST scan: a shell command (for a local container, a restart) and how long to wait for the API to answer again.",
           "type": "object",
           "additionalProperties": false,
           "required": ["command"],

@@ -10,10 +10,10 @@ clean look-alikes.
 | `pet-core.spec.ts` | TC-PETREV-01 to 05, 08, 09, 12 and 13 |
 | `pet-edges.spec.ts` | TC-PETREV-06, 07, 10 and 11 |
 
-Nothing here is collected or run: the folder is outside `services/*/specs/` (the Playwright `api`
-project) and outside the scopes of the linters, and `tsc`, ESLint and `lint-docs` exclude
-`scripts/__fixtures__/`. The specs import the real Petstore fixtures, builders and helpers, so they
-read like pack specs.
+Nothing here is collected or run: the folder is outside `services/*/specs/` (the Playwright
+`api-<pack>` projects) and outside the scopes of the linters, and `tsc`, ESLint and `lint-docs`
+exclude `scripts/__fixtures__/`. The specs import the real Petstore fixtures, builders and helpers,
+so they read like pack specs.
 
 ## Markers
 

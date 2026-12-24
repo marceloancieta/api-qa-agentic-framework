@@ -46,8 +46,8 @@
 //                      of that prefix.
 //   note-citation      every cited contract-note id exists (GATE-22). A pack defines its notes in
 //                      the `Id` table of services/<pack>/docs/contract-notes.md (`| PN-05 | ...`);
-//                      the prefix of those ids (`PN`, `VN`) is the pack's, so a new pack needs no
-//                      change here, and a prefix another pack already uses or an id defined twice is
+//                      the prefix of those ids (`PN`, `VN`, `KN`) is the pack's, so a new pack needs
+//                      no change here, and a prefix another pack already uses or an id defined twice is
 //                      a finding. A citation is a defined prefix with a number, alone (`PN-05`) or
 //                      as a range (`PN-07 to PN-16`, `PN-07..PN-16`, every id of it checked), not
 //                      glued to a word or another id (`TC-PN-01`). Ids are compared exactly, so

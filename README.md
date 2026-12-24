@@ -74,7 +74,9 @@ you are authorized to test, as named in qa-config; never production.
 Beyond the functional suite, two lanes run tools in containers against a pack: an OWASP ZAP security
 scan driven by the pack's OpenAPI document, and a k6 performance smoke of its `GET` operations.
 Their reports feed the quality gate next to the test results. A third lane sends the same read-only
-requests to two deployments of a pack and reports every difference ([lanes](docs/quality-gates.md#lanes)).
+requests to two deployments of a pack and reports every difference, and a fourth runs the suite on a
+faulty and a sound version of the same API to prove that it detects the faults
+([lanes](docs/quality-gates.md#lanes)).
 
 ## First 10 minutes
 
@@ -172,9 +174,9 @@ as redacted evidence. Results go to `allure-results/` and
 adds to the run before it instead). The optional runner switches (retries, extra reports, a fixed
 seed or clock, traces) are listed in `.env.example`.
 
-Lanes run outside a normal run. The quality gate judges the test results and the DAST and
-performance reports together; the other lanes fail on their own. Both are described in
-[quality gates](docs/quality-gates.md#lanes):
+Lanes run outside a normal run. The quality gate judges the test results together with the reports of
+the DAST, performance and fault-detection lanes and of mutation testing; the other lanes fail on
+their own. Both are described in [quality gates](docs/quality-gates.md#lanes):
 
 | Command | Runs |
 |---|---|
@@ -283,16 +285,15 @@ documents in both Swagger 2.0 and OpenAPI 3.0 normalize without problems
 None of these is needed for a green run. Turn on what your project uses.
 
 - **Test management.** Results and case definitions reach a test-management tool through adapters,
-  chosen by `test_management.provider` in qa-config: an Allure HTML report when none is set, local
-  JSON files in the example configuration, and others behind the same contract. See
+  chosen by `test_management.provider` in qa-config, which is required: local JSON files in the example
+  configuration, an Allure HTML report, and others behind the same contract. See
   [test management](docs/test-management.md). CI can report to Allure TestOps instead once its
   token is configured ([reporting to Allure TestOps](docs/ci.md#reporting-to-allure-testops)).
 - **Issue trackers.** Defects are searched, filed and re-read through `tracker.provider`; the example
   uses a local tracker kept in `docs/tracker/local/`. `none` turns every tracker call off. Same page.
 - **CI workflows.** `.github/workflows/` runs the gates and the end-to-end suite of each pack, a
-  daily drift check, DAST weekly and on every pull request, and weekly performance and differential
-  runs
-  ([continuous integration](docs/ci.md)),
+  daily drift check, DAST weekly and on every pull request, and performance and differential runs
+  weekly and on the pull requests that touch them ([continuous integration](docs/ci.md)),
   plus CodeQL, a secret scan, Dependabot, an audit of each changed lockfile and an optional AI
   pull-request review
   ([CI security and review](docs/ci-security.md)). Keep the ones you want; each

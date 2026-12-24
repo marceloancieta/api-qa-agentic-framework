@@ -5,10 +5,8 @@ when filed, its issue key. Written by the phases (`qa-intake` measures, `qa-run`
 Observed on the local Keycloak 26.7.5 (`docker-compose.yml`, service `keycloak`, realm `qa`)
 against the published OpenAPI document (`../openapi.json`).
 
-Each entry is a row of the table below, with an id `<PREFIX>-NN` that keeps for good. Choose a
-prefix for this pack that no other pack uses and that is not an id family of the repository (`L`,
-`TC`, `REQ`, the backlog prefixes such as `CI` or `GATE`); the example packs use `PN` and
-`VN`. `lint-docs` checks every cited id against this table.
+Each entry is a row of the table below, with an id `KN-NN` that it keeps for good. `lint-docs`
+checks every cited id against this table.
 
 **Status:** `untracked` (observed, no issue yet) · `tracked` (issue filed, key given) · `by-design`
 (a difference to tolerate, not a defect).

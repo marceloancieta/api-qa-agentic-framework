@@ -110,7 +110,7 @@ as `OrderStatus` in `../../generated/enums.ts`.
   9 pairwise status x complete), 18 exploratory (wrong type, null, fraction, unknown property per
   field and for the root), 3 service-wide (malformed JSON, truncated JSON, wrong content type);
   `GET` and `DELETE /store/order/{orderId}` 1 scheduled (int64 overflow) and 3 service-wide (wrong
-  type, overlong, encoded slash) each. None is covered by a spec yet. The four `GET` path probes
+  type, overlong, encoded slash) each. The four `GET` path probes
   (`p-e24dabf6e8`, `p-a74bd27ea4`, `p-38bbd9a233`, `p-7a4400c36d`) were sent read-only and all
   answered `400` [M4]. The write run sent many of the `POST` probes (see Write measurements). The
   status-outside-the-set (`p-d1c0bd98e0`) and `shipDate` format (`p-142a979ee1`) probes expect a
@@ -203,7 +203,7 @@ as `OrderStatus` in `../../generated/enums.ts`.
   `api_key` is not enforced (PN-05); it cannot demonstrate a refusal.
 - Ownership: `Order` has no owner field and no operation takes a caller identity [spec]. Every
   caller can read any order by id, and the seed ids are sequential (1, 2, 3) [M5]. Object-level
-  authorization cannot be designed on this API (backlog FUT-07); recorded, not a gap.
+  authorization cannot be designed on this API (PN-05); recorded, not a gap.
 - Identifiers to check against the caller: `orderId` (path) and `id`, `petId` (body). With no actor
   model, the meaningful checks are integrity ones. Any caller can replace any order, seed orders
   included, by posting its id [W-05, PN-20] (G13). An order never changed a pet [W-12] (G14).
@@ -363,7 +363,7 @@ No body produced the declared `422`, and no wrong-typed field produced `500`.
 | G6 | The `input-error` envelope is served as XML `<ApiError>` when XML is asked; `error-envelopes.json` lists `application/json` only. | M13 | PN-08 (searched, none) |
 | G7 | XML representation of an order gives `shipDate` as epoch milliseconds, not a `date-time` string. | spec vs M7 | PN-14 (searched, none) |
 | G8 | Inventory is served as XML (`<HashMap>`) on request; the contract declares JSON only. Unsupported `Accept` types answer `200` JSON rather than `406`. | spec vs M12 | PN-14 (searched, none) |
-| G9 | Information exposure: input errors name the Java type (`class java.lang.Long`); `OPTIONS` returns a WADL with the Jersey version; `Server` names the Jetty version. Service-wide. | M4, M10 | PN-07 (searched, none) |
+| G9 | Information exposure: input errors name the Java type (`class java.lang.Long`); `OPTIONS` returns a WADL with the Jersey version; `Server` names the Jetty version. Service-wide. | M4, M10 | PN-07, `LOCAL-14` (the input errors) |
 | G10 | `405` answers carry a `{code, message}` JSON envelope that `error-envelopes.json` does not catalogue. | M11 | PN-08 (searched, none) |
 | G11 | `api_key` declared on the inventory is not enforced. | spec vs M2 | PN-05 |
 | G12 | `POST /store/order` has no required body or fields; which inputs give `400` versus `422`, what an empty body does, and whether a wrong JSON type gives `500` as PN-01 does for pets are unknown. **Measured:** wrong types, overflow and broken JSON give `400` input-error; an empty body gives `400` plain text; `text/plain` gives `415`; `422` never appears; no `500`. Values the contract refuses are stored (PN-21). | spec, PN-01, W-21 to W-46 | PN-08, PN-21 (searched, none) |
@@ -377,7 +377,8 @@ No body produced the declared `422`, and no wrong-typed field produced `500`.
 
 ## Out of scope
 
-- An authorization matrix: the service enforces no credential (PN-05); belongs to backlog FUT-07.
+- An authorization matrix: the service enforces no credential; the VAmPI and Keycloak packs show it
+  (PN-05).
 - Latency budgets: none declared by the contract; M14 is an observation only. Latency is measured
   by the performance lane and judged by the quality gate's `p95_latency` check
   ([quality gates](../../../../docs/quality-gates.md#performance-lane)), not by cases.

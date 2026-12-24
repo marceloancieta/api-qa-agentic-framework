@@ -8,8 +8,9 @@ into it.
 Without GitHub first, `npm create api-qa <directory>` does steps 1 and 3 on your machine from a
 framework release (the [`create-api-qa`](../../packages/create-api-qa/README.md) package): it
 unpacks the release, starts your own backlog with `REPO-01` naming the release and its commit,
-reduces the changelog to its header, names the package after the directory at version `0.0.0`,
-makes the first commit on `main` and runs `npm ci`. Then create the GitHub repository from that
+reduces the changelog to its header, names the package after the directory at version `0.0.0` with a
+description to replace and your git `user.name` as author, makes the first commit on `main` and runs
+`npm ci`. Then create the GitHub repository from that
 clone and continue with step 2. Of step 3 three things remain, since there is no adoption pull
 request: add your copyright line to `NOTICE`, point the community files at your project (item 5),
 and move `REPO-01` to **Done** with the hash of that first commit.
@@ -97,7 +98,8 @@ Then decide on the parts that depend on the repository ([CI security](../ci-secu
 - **CodeQL** runs free on a public repository. A private one needs GitHub's code security licence,
   without which the upload step fails ("Code scanning is not enabled for this repository").
 - **The lanes** run against the example packs: `drift.yml` daily, `perf.yml` and `diff.yml`
-  weekly, and `dast.yml` weekly and on every pull request ([CI](../ci.md)), which a private
+  weekly and on pull requests that touch their `paths`, and `dast.yml` weekly and on every pull
+  request ([CI](../ci.md)), which a private
   repository pays for in Actions minutes.
 - **Disable a workflow, do not delete it.** Under **Actions**, pick the workflow and choose
   **Disable workflow** (or `gh workflow disable <name>`): the file stays, and nothing else changes.

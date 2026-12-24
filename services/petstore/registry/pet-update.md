@@ -33,7 +33,7 @@ beyond_floor: [TC-PET-39, TC-PET-52]
 Contract: [`docs/features/pet.md`](../docs/features/pet.md). This file continues the `PET`
 numbering of [`pet.md`](pet.md), which also holds the design notes that apply to every `PET` file:
 the security term and parity cases, defects designed as defects, tolerated notes, plain-text
-refusals and the absence of a latency budget.
+refusals and latency.
 
 ## Integrity questions
 
@@ -191,7 +191,8 @@ Asked for every write in this file (L-20, L-25, L-35, L-37, L-59):
 - **Expected**: `200` `Pet`; the name is stored, the property is in neither the response nor the
   read-back, and the response gains no undeclared field.
 - **Verification**: follow-up read.
-- **Departure**: not measured on `PUT`; the create ignores unknown properties (W-25).
+- **Departure**: none: `specs/pet-update.spec.ts` asserts that `PUT` ignores the property, as the
+  create does (W-25).
 - **Probes**: `p-d348e58e9e`.
 - **Cleanup**: delete, confirmed by a `404` read.
 - **Tags**: `@regression @security @data-integrity`
@@ -212,7 +213,7 @@ Asked for every write in this file (L-20, L-25, L-35, L-37, L-59):
 - **Request**: `PUT /pet` once per variant, JSON content type.
 - **Expected**: `400` `input-error` for each; the pet unchanged after each.
 - **Verification**: state comparison after each variant.
-- **Departure**: none for truncated JSON (W-32); the other variants were not measured on `PUT`.
+- **Departure**: none (W-32 for truncated JSON; `specs/pet-update.spec.ts` asserts every variant).
 - **Probes**: `p-de35dce237`, `p-48cbfafe4b`, `p-bcbf9ca278`, `p-82f205e479`, `p-9cffc5f3c0`.
 - **Cleanup**: delete, confirmed by a `404` read.
 - **Tags**: `@regression @data-integrity`
@@ -223,7 +224,8 @@ Asked for every write in this file (L-20, L-25, L-35, L-37, L-59):
 - **Request**: `PUT /pet` with a changed JSON body labelled `text/plain`.
 - **Expected**: a `4xx` refusal, `415` in practice; the pet unchanged.
 - **Verification**: state comparison.
-- **Departure**: PN-08 (untracked): `415` is undeclared; measured on the create (W-24), not on `PUT`.
+- **Departure**: PN-08 (untracked): `415` is undeclared; measured on the create (W-24) and
+  asserted on `PUT` by `specs/pet-update.spec.ts`.
 - **Probes**: `p-05491bfcec`.
 - **Cleanup**: delete, confirmed by a `404` read.
 - **Tags**: `@regression @contract-drift @data-integrity`
@@ -356,7 +358,7 @@ Asked for every write in this file (L-20, L-25, L-35, L-37, L-59):
 - **Request**: `POST /pet/{petId}/uploadImage` once per malformed id.
 - **Expected**: `400` `input-error` each.
 - **Verification**: response only.
-- **Departure**: not measured.
+- **Departure**: none (`specs/pet-image.spec.ts` asserts every id).
 - **Probes**: `p-a53634fbc0`, `p-5efbcedd89`, `p-a128774bdd`, `p-e8a7fbc61f`.
 - **Tags**: `@regression`
 

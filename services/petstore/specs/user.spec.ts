@@ -170,7 +170,7 @@ test.describe('Users', () => {
       '`PUT /user/<USERNAME>` as `anonymous`, with the full stored body and `firstName` changed, ' +
         'for a user created by `default`. It gets the answer a `default` update gets: `200`, and ' +
         'the change is stored. This records that any caller can change any user it can name ' +
-        '(PN-05, by design); the refusal the prose implies cannot be tested on this API (FUT-07).',
+        '(PN-05, by design); the refusal the prose implies cannot be tested on this API.',
     );
     skipUnless(qa.allowWrites, `environment "${qa.environment}" does not allow writes`);
 

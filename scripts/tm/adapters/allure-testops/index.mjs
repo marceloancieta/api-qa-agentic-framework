@@ -2,12 +2,13 @@
 // result with a new identity arrives, so publishing definitions is skipped; a run is a TestOps
 // launch. Built and checked against TestOps 26.3 (its OpenAPI is served at /api-docs/).
 //
-// Options (qa-config test_management.options), each with an environment fallback:
+// Options (qa-config test_management.options), with the environment fallback or the default of each:
 //   endpoint      instance URL                     (ALLURE_ENDPOINT)
 //   project_id    numeric project id               (ALLURE_PROJECT_ID)
 //   token_env     variable holding the API token   (default ALLURE_TOKEN; never a flag, L-43)
 //   resultsDir    Allure results to upload from    (default allure-results)
 //   wait_seconds  how long to wait for TestOps to process an upload (default 120)
+//   poll_ms       pause between two checks of an upload (default 2000)
 //
 // What is uploaded: for each attributed result, its last attempt's result file and the attachments
 // it references, with `fullName` and `testCaseId` set to the identity, so a TestOps test case is

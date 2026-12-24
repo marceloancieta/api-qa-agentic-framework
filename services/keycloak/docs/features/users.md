@@ -45,7 +45,8 @@ pack's `error-envelopes.json` holds the envelopes the cases assert.
 ## Business rules
 
 1. **R1** A username is unique in a realm; creating a second user with it is refused with `409`
-   (spec: summary of `POST` and its `409`; unmeasured).
+   (spec: summary of `POST` and its `409`; measured by the
+   [spec run](#writes-measured-by-the-spec-run)).
 2. **R2** The list returns at most `max` users, 100 when `max` is absent, starting at offset
    `first` (spec, parameter descriptions; unmeasured with data, the realm has no listed user, M-03).
 3. **R3** `username`, `email`, `firstName` and `lastName` match as substrings unless `exact=true`
@@ -77,7 +78,7 @@ pack's `error-envelopes.json` holds the envelopes the cases assert.
 | Operation | `anonymous` | `no-role` | `viewer` | `admin` |
 |---|---|---|---|---|
 | `GET /users`, `GET /users/count`, `GET /users/{user-id}` | `401` (M-01) | `403` (M-02) | `200` (M-02) | `200` (M-02) |
-| `POST /users`, `PUT /users/{user-id}`, `DELETE /users/{user-id}` | `401` (assumption A1) | `403` (assumption A1) | `403` (assumption A1) | `201` / `204` (spec) |
+| `POST /users`, `PUT /users/{user-id}`, `DELETE /users/{user-id}` | `401` (A1) | `403` (A1) | `403` (A1) | `201` / `204` (spec) |
 
 Roles come from the realm: `qa-admin` has `view-users`, `query-users`, `manage-users`,
 `query-groups` and `view-realm`; `qa-viewer` the same without `manage-users`; `qa-no-role` none.
@@ -95,10 +96,12 @@ realm, and the realm boundary is R8. Actors: `default` (= `admin`), `anonymous`,
 - An unknown, malformed (`not-a-uuid`), overlong (300 characters) or encoded-slash `user-id`: `404`
   `User not found` (M-09, M-10).
 - An unknown realm: `404` `Realm not found.` (M-11).
-- Body cases of `POST` and `PUT`, unmeasured: missing or empty `username` (seen once at setup as
-  `400` `{"errorMessage": "User name is missing"}`, KN-07), a duplicate username (`409`, R1),
-  unknown properties, wrong types and nulls (the probe matrix lists 104 wrong-type and 104 null
-  probes per write), malformed JSON, a wrong content type, a `PUT` that changes `username` or `id`.
+- Body cases of `POST` and `PUT`, [measured by the spec run](#writes-measured-by-the-spec-run): a
+  missing or empty `username` (`400`, KN-07, TC-USERS-09), a duplicate username (`409`, R1) and a
+  string in the boolean `enabled` (`400`, KN-07).
+- Body cases still unmeasured: unknown properties, the other wrong types and the nulls (the probe
+  matrix lists 104 wrong-type and 104 null probes per write), malformed JSON, a wrong content type,
+  a `PUT` that changes `username` to a free one or changes `id`.
 - `HEAD /users` answers `200` with a token, and `OPTIONS` `200` without one (M-13); neither is in the
   contract.
 
@@ -119,7 +122,7 @@ them afterwards. The three service-account users are shared records and are neve
 - Absent → created (`POST`, `201`); created → updated (`PUT`, `204`); created → deleted (`DELETE`,
   `204`); deleted → absent (a read answers `404`).
 - Repeats: a second `POST` with the same username is refused (`409`, R1); a second `DELETE` of the
-  same id is expected to answer `404` (assumption A3); a `PUT` sent twice leaves the same state.
+  same id answers `404` (A3); a `PUT` sent twice leaves the same state.
 
 ## Measurements
 
@@ -145,7 +148,7 @@ credential exchange); `GET`, `HEAD` and `OPTIONS` only.
 While the pack was set up, before this intake, a probe of the infrastructure also sent two writes to
 the disposable in-memory container: `POST /users` as `viewer` (`403`) and as `admin` (`201`), and an
 empty username (`400` `{"errorMessage": "User name is missing"}`). Design must not rely on them:
-they were not an intake measurement, and the writes stay unmeasured until a spec run.
+they were not an intake measurement, and the spec run below measured the writes.
 
 ### Writes, measured by the spec run
 
@@ -173,7 +176,7 @@ the writes the intake left open. Every answer matched its case:
 | G6 | `createdAfter` and `createdBefore` take an epoch timestamp the spec does not mention | KN-06, M-08 | searched, none |
 | G7 | Three error body shapes (two at intake, a third measured by the spec run); `400` and `409` bodies have an empty schema | KN-07 | searched, none |
 | G8 | The derived floor has no security case, so it understates what this feature needs | KN-01 | searched, none |
-| G9 | The `201` of `POST` declares no `Location` header and no body: how a case learns the new id is unmeasured | spec | searched, none |
+| G9 | The `201` of `POST` declares no `Location` header and no body: a case takes the new id from the `Location` header or, without one, from an exact `username` search (A2, TC-USERS-06) | spec | searched, none |
 
 ## Out of scope
 
@@ -185,9 +188,10 @@ outside Users.
 ## Assumptions to confirm
 
 - **A1** The writes refuse `anonymous` with `401` and `no-role` and `viewer` with `403`, as the reads
-  do. Confirmed only by a spec run.
+  do. Confirmed by the [spec run](#writes-measured-by-the-spec-run).
 - **A2** The `201` of `POST` carries a `Location` header that ends with the new user's id; if not, a
   case finds the id with an exact `username` search.
 - **A3** A second `DELETE` of the same id answers `404`; the spec declares no `404` for `DELETE`.
+  Confirmed by the spec run.
 - **A4** Confirmed at the gate: the feature code is `USERS` (the scaffolder's suggestion);
   Petstore's user feature uses `USER`, and codes only need to be unique within a pack.

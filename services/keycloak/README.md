@@ -53,6 +53,8 @@ pack's `recovery`.
   the same whatever host a request names. Without it, Keycloak derives the issuer from the request,
   and a lane's container, which calls `keycloak:8080`, would get `401` for a token issued on
   `localhost`.
+- `KEYCLOAK_PORT` moves the host port. Change the entry's `base_url` and every `token_url` in your
+  `qa-config.json` to match: `QA_KEYCLOAK_BASE_URL` does not move the token endpoint.
 
 ```sh
 npm run keycloak:up

@@ -37,6 +37,7 @@ The same layers as the Petstore pack ([its layout](../petstore/README.md#layout)
 | `faults.json` | The faults of the vulnerable mode and the cases that must detect them (see Fault detection below). |
 | `dast-rules.tsv`, `dast-exclude.txt`, `dast-false-positives.tsv` | The DAST lane's rule policy, excluded URLs and known false positives (see DAST below). |
 | `perf.json` | The performance lane's exclusions (see Performance below). |
+| `artifact-scan-ignore.tsv` | The public example token that `npm run scan:artifacts` must not report ([credentials in what a run publishes](../../docs/quality-gates.md#credentials-in-what-a-run-publishes)). |
 
 ## Running
 
@@ -58,7 +59,9 @@ VAmPI runs in two modes from one pinned image (`docker-compose.yml`), each on lo
 4. `npm run vampi:down` removes both containers.
 
 `VAMPI_SECURE_PORT` and `VAMPI_VULNERABLE_PORT` move the host ports (`create-db.mjs` follows them);
-point `QA_VAMPI_BASE_URL` and `QA_VAMPI_SPEC_URL` at the moved port of the environment you run.
+point `QA_VAMPI_BASE_URL` and `QA_VAMPI_SPEC_URL` at the moved port of the environment you run. For
+`lanes:faults`, change the URLs of both entries in `qa-config.json` instead: the overrides apply to
+both modes, and the lane refuses two modes at one URL.
 
 CI runs both modes in the `e2e-vampi` job ([CI](../../docs/ci.md#e2e-vampi)): the
 fault-detection lane on both, then the pack on the secure mode. Jenkins runs the secure mode after the Petstore.
@@ -68,9 +71,9 @@ fault-detection lane on both, then the pack on the secure mode. Jenkins runs the
 Authentication is the core `login` strategy: it logs in as the actor's user on its first request
 and logs in again when the token expires (its lifetime is `tokentimetolive` in
 `docker-compose.yml`). Actors are `user-a` (also the `default` credential), `user-b` and the
-built-in `anonymous`. The specs and both lanes use them.
+built-in `anonymous`. The specs and the DAST, performance and differential lanes use them.
 
-Both lanes log in without Playwright, so the users must exist first: `npm run vampi:users`
+Those three lanes log in without Playwright, so the users must exist first: `npm run vampi:users`
 registers the users of the active environment's `login` credentials (the pack fixtures do the same
 before a Playwright run).
 

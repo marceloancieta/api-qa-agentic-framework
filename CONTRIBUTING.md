@@ -163,8 +163,8 @@ the latest `vX.Y.Z` tag and groups them by type:
    re-run it. Once `npm view` prints the version, run those two commands by hand in an empty
    directory outside the repository. A tag never moves, so a fix in the repository becomes the next
    patch release. A published version cannot be replaced, only deprecated.
-6. Once the package is published, create the GitHub release from the tag; its notes recommend
-   `npm create api-qa`.
+6. Create the GitHub release from the tag. In the framework's repository, do it once the package is
+   published; its notes recommend `npm create api-qa`.
 
 ## Reporting a problem
 

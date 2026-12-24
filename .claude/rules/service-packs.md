@@ -24,8 +24,8 @@ Each API under test is a pack in `services/<name>/` (ADR 0007). The core (`helpe
   others) and read from the environment.
 - **Run one pack** with `npx playwright test --project=api-<pack>`, or a lane with
   `--service <pack>`. `--project=api-*` and the known-gap, published, destructive and flake lanes
-  without `--service` take every pack; the DAST, performance and differential lanes need
-  `--service <pack>`.
+  without `--service` take every pack; the DAST, performance, differential and
+  fault-detection lanes need `--service <pack>`.
 
 ## What a pack holds
 
@@ -48,6 +48,7 @@ Each API under test is a pack in `services/<name>/` (ADR 0007). The core (`helpe
 | `diff.json` | optional: the differential lane's field models per operation and the differences the pack has reviewed, each with its contract note |
 | `faults.json` | optional: the environments of a faulty and a sound version of the API, and the cases that must detect each fault, for the fault-detection lane |
 | `perf.json` | optional: what the performance lane needs beyond the contract (parameter values, operations answered without credentials, operations it must not send) and the latency budgets of its operations |
+| `artifact-scan-ignore.tsv` | optional: the sha256 of each public text that has a credential's format, with the reason, which `npm run scan:artifacts` leaves out |
 
 The pack's `README.md` is the map. Its skill (`.claude/skills/<name>-api/SKILL.md`) records what an
 agent must know about this API that the contract does not say.

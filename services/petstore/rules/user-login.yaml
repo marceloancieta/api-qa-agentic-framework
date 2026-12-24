@@ -1,5 +1,5 @@
 # GET /user/login: the contract declares 200 with a session for valid credentials and 400 "Invalid
-# username/password supplied" otherwise (registry case TC-USER-62). `owner` is the username or the
+# username/password supplied" otherwise (registry case TC-USER-65). `owner` is the username or the
 # <PASSWORD> of a user the case created; `other` is a different <PASSWORD> the builder makes; `unknown`
 # is a well-formed <UNKNOWN_USERNAME> that was never created. Measured on the local image on
 # 2026-10-10: every combination answers 200 (PN-12, tracked as LOCAL-4), so the spec runs this table

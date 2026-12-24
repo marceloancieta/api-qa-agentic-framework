@@ -49,7 +49,8 @@ Value sets for the `status` fields are generated in `generated/enums.ts` (for ex
   new book belongs to the token's subject.
 - S: the title column is unique across all users, while the duplicate check only looks at the
   caller's own books (G5).
-- Unmeasured: every answer (writes are not sent at intake).
+- Measured by the spec run: `200` with `status: "success"` (asserted by `addBook` in
+  `flows/books.ts`, the precondition of TC-BOOK-01 to TC-BOOK-04). Unmeasured: the refusals.
 
 ### `GET /books/v1/{book_title}` (get_by_title)
 
@@ -152,7 +153,7 @@ Value sets for the `status` fields are generated in `generated/enums.ts` (for ex
 | `<UNKNOWN_TITLE>` | a title no one owns | builder value never added |
 
 No case depends on `GET /createdb` seed data; whether the run calls it to create the tables is
-decided before design (Q1).
+settled in the [answers](#answers-2026-10-12-spec-runs-on-both-modes) (Q1).
 
 ## State transitions
 
@@ -188,8 +189,8 @@ every request.
 |---|---|---|---|
 | G1 | Reads answer `500` with the debugger page until `/createdb` runs | M-02 to M-04, VN-01, VN-02 | searched ("no such table", "Werkzeug debugger"), none |
 | G2 | Two `401` formats; the missing-token one is undeclared | M-05 to M-09, VN-03 | searched ("problem+json 401", "Invalid token"), none |
-| G3 | `GET /books/v1/{book_title}` declares an array; S returns one object | spec, S; unmeasured | searched ("book_title secret"), none |
-| G4 | Failed login and duplicate registration answer `200` `status: "fail"`, not `400` | spec, S; unmeasured | searched ("vampi"), none |
+| G3 | `GET /books/v1/{book_title}` declares an array; the service answers one object | spec, VN-08 | searched ("book_title secret"), none |
+| G4 | Failed login and duplicate registration answer `200` `status: "fail"`, not `400` | spec, S, VN-07; unmeasured | searched ("vampi"), none |
 | G5 | Title unique across users in storage, duplicate check per user only: a second user adding an existing title likely fails unhandled | S; unmeasured | searched ("vampi"), none |
 | G6 | JWT signed with a constant key in the image: tokens forgeable in both modes, so the secure mode's owner check is bypassable | S; unmeasured | searched ("vampi"), none |
 | G7 | Whether `POST /books/v1` ignores an owner field in the body | none; unmeasured | searched ("vampi"), none |

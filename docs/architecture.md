@@ -44,7 +44,8 @@ flowchart TB
   scan["DAST lane<br/>OWASP ZAP in a container"]
   perf["Performance lane<br/>k6 in a container"]
   diff["Differential lane<br/>two deployments compared"]
-  reports["reports/<br/>DAST and performance reports"]
+  faultLane["Fault-detection lane<br/>the suite on a faulty and a sound version"]
+  reports["reports/<br/>DAST, performance and fault reports"]
   diffReport["reports/diff/<br/>differences, own verdict"]
   qgate["Quality gate<br/>PASS, REVIEW or FAIL"]
 
@@ -80,6 +81,9 @@ flowchart TB
   perf -->|steady load| api
   scan --> reports
   perf --> reports
+  specs -->|same specs| faultLane
+  faultLane -->|both versions| api
+  faultLane --> reports
   norm -->|GET plan| diff
   diff -->|same GETs| api
   diff --> diffReport
@@ -117,18 +121,26 @@ Reading the diagram from the top:
   case manifest joins them with the registries and feeds the configured test-management adapter
   ([ADR 0004](adr/0004-test-management-adapters.md)). Defects go to the configured tracker through
   another adapter. Both are described in [test management](test-management.md).
+- **What a run leaves.** Three commands read a run's output offline:
+  [verified coverage](quality-gates.md#verified-coverage) reports what the passing cases proved per
+  operation and status, [triage](quality-gates.md#triage-of-a-run) gives each result that did not
+  pass a class, and the
+  [artifact scan](quality-gates.md#credentials-in-what-a-run-publishes) looks for credentials before
+  the run is published.
 - **Lanes and the quality gate.** Three lanes test a pack without Playwright: OWASP ZAP scans the
   operations of the OpenAPI document, k6 sends a plan of `GET` requests built from the normalized
   contract, and the differential lane sends the same plan to two deployments and compares their
-  answers. The DAST and performance reports and the test results feed the quality gate, which gives
-  each configured check a verdict; the differential lane gives its own
+  answers. The fault-detection lane runs the pack's specs on a faulty and a sound version of the API
+  to show that they find the faults. The test results and the DAST, performance and fault-detection
+  reports feed the quality gate, which gives each configured check a verdict; the differential lane gives its own
   ([lanes and the quality gate](#lanes-and-the-quality-gate)).
 - **Gates.** `npm run gates` checks the specs, the registries, the docs and the freshness of the
   contract outputs without calling the API ([quality gates](quality-gates.md)).
 - **Agentic layer.** Rules, phase skills, subagents and hooks let a coding agent run the phases with
   a human review gate after each one ([`CLAUDE.md`](../CLAUDE.md) lists them). Everything below the
   agentic layer also works without an agent; the [adoption levels](../README.md#adoption-levels)
-  say which parts you can skip.
+  say which parts you can skip. An eval grades the cases the design phase writes
+  ([`evals/qa-design/`](../evals/qa-design/README.md)), on demand.
 
 ## Layers of the test code
 
@@ -409,7 +421,10 @@ flowchart LR
 - **Each pack sets its own policy.** `dast-rules.tsv` sets each ZAP rule to IGNORE, WARN or FAIL,
   `dast-exclude.txt` keeps URLs out of a scan, `dast-false-positives.tsv` filters alerts shown to
   be false, `dast-params.json` gives the values ZAP sends for parameters, and `perf.json` gives parameter values, keeps out operations that reset data or
-  expose secrets, and sets the latency budget of an operation. Every file is optional: the VAmPI pack has the DAST files and `perf.json`; the
+  expose secrets, and sets the latency budget of an operation. `faults.json` declares the faults of
+  the fault-detection lane, and `artifact-scan-ignore.tsv` the public texts the artifact scan accepts.
+  Every file is optional: the VAmPI pack has the DAST files, `perf.json`, `faults.json` and
+  `artifact-scan-ignore.tsv`; the
   Petstore has `dast-false-positives.tsv`, `perf.json` and the differential lane's `diff.json`; the
   Keycloak pack has the DAST files, `dast-params.json` and `perf.json`.
 - **The pack's credential goes along.** Both lanes send the credential of one of the pack's actors,

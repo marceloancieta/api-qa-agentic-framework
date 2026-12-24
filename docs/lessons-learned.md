@@ -51,7 +51,8 @@ signal misses items the others catch. *Applies to:* backlog audits, `cited-statu
 
 **L-07 - Give each shared fact a single home.** Copies of a value drift as soon as one of them is
 corrected. Other documents link to the owning file instead of repeating it. *Guarded by:* the
-fact-ownership table and `lint-docs` fact checks.
+fact-ownership table; for single facts, `lint-docs` `adr-index` (an ADR's status and its index) and
+`scripts/__tests__/tags.test.mjs` (the tag taxonomy and its rule).
 
 **L-08 - Compute numbers; do not write them by hand.** Totals, coverage figures and partitions maintained
 manually diverge quickly and silently. A script produces them and the documents cite the script.
