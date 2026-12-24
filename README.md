@@ -10,13 +10,57 @@ A framework for testing HTTP APIs from their contract. It reads an OpenAPI or Sw
 helps you design reviewable test cases from it, runs them as Playwright specs written in TypeScript,
 and reports results to a test-management tool and defects to an issue tracker. On top of that it
 adds an agentic process: rules, skills, subagents and hooks that let a coding agent (Claude Code
-first, others through [`AGENTS.md`](AGENTS.md)) move work on an API through phases with a human
-review gate after each one.
+first, others through [`AGENTS.md`](AGENTS.md)) move work on an API through reviewed phases.
 
 It is for QA engineers and developers who test HTTP APIs and want coverage they can trace from the
 contract to a result, and for teams that want an agent to do part of that work inside guardrails.
 You can adopt it in layers: the execution core alone, the contract tooling and gates on top, and the
 agentic process last ([adoption levels](#adoption-levels)).
+
+The project is before 1.0: names and formats can still change between minor versions. Architecture
+decisions are recorded in [`docs/adr/`](docs/adr/README.md).
+
+## Contents
+
+- [What a run gives](#what-a-run-gives)
+- [Packs and lanes](#packs-and-lanes)
+- [First 10 minutes](#first-10-minutes)
+- [Running tests](#running-tests)
+- [Adoption levels](#adoption-levels)
+- [Spec-version compatibility](#spec-version-compatibility)
+- [Optional pieces](#optional-pieces)
+- [Documentation](#documentation)
+- [Community](#community)
+- [License](#license)
+
+## What a run gives
+
+**A report with the evidence of every call.** Each case opens on its steps and on the requests and
+responses it exchanged, with credentials redacted:
+
+![Allure report of the Petstore suite: every result passed, the tree of spec files on the left, and on the right one open case with its description, its steps and the recorded GET request, whose api_key header is masked](docs/assets/petstore-allure-report.png)
+
+*The Petstore suite, from `npx playwright test --project=api-petstore` and then `npm run report:html`.*
+
+Passed does not mean the API has no defects: a `@known-gap` case counts as passed while the
+departure from the contract it records still reproduces ([what green means](#first-10-minutes)).
+
+**Work a person reviewed.** Every phase ends at a review gate: the agent shows what it produced and
+waits for approval. [The process](AGENTS.md#the-process) says what each phase produces.
+
+```mermaid
+flowchart LR
+  intake[0 intake] -->|review| design[1 design] -->|review| automate[2 automate]
+  automate -->|review| publish[3 publish] -->|review| run[4 run] -->|review| results[reported results]
+```
+
+**A measure of the agent, not only of the API.** The [evals of the design agent](evals/qa-design/README.md)
+grade the cases a model writes. In the run of 2026-12-23 the graders caught every defect planted to
+test them, but most of the few designs graded live did not pass, one of them because of a parser
+fault since fixed. That is a small sample and a reason for the review gates, not a success rate;
+the page has the figures and their limits.
+
+## Packs and lanes
 
 Each API under test is a **service pack** in `services/<name>/`.
 [`services/petstore/`](services/petstore/README.md) is the worked example, run against Swagger
@@ -32,20 +76,6 @@ scan driven by the pack's OpenAPI document, and a k6 performance smoke of its `G
 Their reports feed the quality gate next to the test results. A third lane sends the same read-only
 requests to two deployments of a pack and reports every difference ([lanes](docs/quality-gates.md#lanes)).
 
-The project is before 1.0: names and formats can still change between minor versions. Architecture
-decisions are recorded in [`docs/adr/`](docs/adr/README.md).
-
-## Contents
-
-- [First 10 minutes](#first-10-minutes)
-- [Running tests](#running-tests)
-- [Adoption levels](#adoption-levels)
-- [Spec-version compatibility](#spec-version-compatibility)
-- [Optional pieces](#optional-pieces)
-- [Documentation](#documentation)
-- [Community](#community)
-- [License](#license)
-
 ## First 10 minutes
 
 From a fresh clone to a green run against the example Petstore pack. To test your own APIs in a
@@ -55,7 +85,8 @@ in it.
 
 **You need:**
 
-- Node.js at the major version in `.nvmrc` (with nvm, `nvm use` reads it);
+- Node.js at the major version in `.nvmrc` (with nvm, `nvm install` reads it), in the range that
+  `engines` in `package.json` accepts;
 - Docker with Compose v2, for the local Petstore container (and later for VAmPI, Keycloak, ZAP
   and k6);
 - git. [gitleaks](https://github.com/gitleaks/gitleaks) is needed only once you install the git
@@ -281,6 +312,10 @@ None of these is needed for a green run. Turn on what your project uses.
 - **Triage of a run.** `npm run triage` gives each failure of the latest run a class, from a missing
   variable to a defect candidate, by fixed rules over its results
   ([triage of a run](docs/quality-gates.md#triage-of-a-run)).
+- **Summaries written by a model.** `npm run ai:summary` summarizes a run, a triage or a contract
+  drift. With `ai.provider` in qa-config, off by default, a model adds an advisory text that no
+  verdict reads; `--dry-run` prints what would be sent
+  ([summaries written by a model](docs/quality-gates.md#summaries-written-by-a-model)).
 - **Artifact scan.** `npm run scan:artifacts` looks for the values of the active environment's
   credentials and for credential-shaped text in what a run leaves: results, reports and Playwright
   traces. The e2e jobs run it before uploading, and do not upload with a finding

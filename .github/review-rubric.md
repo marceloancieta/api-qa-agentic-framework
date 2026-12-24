@@ -19,8 +19,9 @@ A comment that restates one of these is noise; when one fails, CI already says s
   commits, count claims, cited contract notes, ADR index, lesson guards, registry shape,
   destructive recovery) and
   `scripts/lint-layers.mjs` (the core importing a pack, a spec sending a request without a client).
-- **The script and hook suites on the current Node release**: the `node-current` job of
-  `.github/workflows/ci.yml`, reported as `scripts (node current)`, not required.
+- **The script and hook suites on the oldest Node release that `engines` accepts and on the current
+  one**: the `node-range` job of `.github/workflows/ci.yml`, reported as `scripts (node 22.18.0)` and
+  `scripts (node current)`, not required.
 - **Stryker's initial test run**: the `mutation-dry-run` job of `.github/workflows/ci.yml`,
   reported as `mutation (dry run)`, not required. The mutation score itself is not checked in CI.
 - **The pull-request title**: the `title` job of `.github/workflows/ci.yml` runs

@@ -168,6 +168,23 @@
         }
       ]
     },
+    "ai": {
+      "description": "Optional model that adds an advisory text to the summaries of npm run ai:summary. Nothing else reads this section, and no verdict depends on it.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "description": "Provider in scripts/ai/providers.mjs; none (also when the section is absent) calls no model. claude-cli runs the claude command with the user's own login.",
+          "enum": ["none", "claude-cli"],
+          "default": "none"
+        },
+        "model": {
+          "description": "Model name or alias for the provider (claude-cli: default sonnet).",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+        }
+      }
+    },
     "policies": {
       "type": "object",
       "additionalProperties": false,

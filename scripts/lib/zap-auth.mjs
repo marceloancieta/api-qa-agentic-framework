@@ -11,10 +11,17 @@
 // attacked operation can change or delete the scan user, after which every renewal fails, so a
 // failure stops the renewals and is kept for the lane's verdict instead of being retried.
 //
+// One failure is not a fault of the credential (GATE-40): a renewal that falls due while ZAP shuts
+// down, its report written, finds the API closed. A closed API therefore counts as a failure only
+// when the scan is still running `closeGraceMs` later.
+//
 // Never log a credential value: the replacer calls carry it in their query, so neither their URL
 // nor ZAP's answer to them is ever printed.
 
 import { stoppableSleep } from './container.mjs';
+
+/** The connection errors that mean ZAP's API is closed, as opposed to slow or refusing the call. */
+const CLOSED = new Set(['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET']);
 
 /** The description that names the lane's replacer rule in ZAP. */
 export const RULE = 'qa-auth';
@@ -46,7 +53,9 @@ export function addRuleParams(credential) {
  *   3. at each credential's `renewAt` (never sooner than `minRenewMs` from now), `renew()` it and
  *      swap the rule.
  *
- * A failure at any step is logged once with its reason and ends the work; nothing is retried.
+ * A failure at any step is logged once with its reason and ends the work; nothing is retried. A
+ * renewal that finds ZAP's API closed becomes a failure only if `stop()` has not been called
+ * `closeGraceMs` later: until then ZAP is taken to be shutting down.
  * `stop()` ends it when the scan ends and resolves once nothing is left running. `state` tells the
  * lane what happened:
  *
@@ -67,6 +76,7 @@ export function startZapAuth({
   pollMs = 2_000,
   requestTimeoutMs = 10_000,
   minRenewMs = 1_000,
+  closeGraceMs = 60_000,
 }) {
   const state = { credential: null, setAt: null, renewals: 0, failure: null };
   const startedAt = now();
@@ -87,7 +97,9 @@ export function startZapAuth({
         error?.name === 'TimeoutError'
           ? `no answer within ${requestTimeoutMs / 1000} s`
           : (error?.cause?.code ?? error?.message);
-      throw new Error(`ZAP's API ${path} did not answer (${why})`, { cause: error });
+      const failure = new Error(`ZAP's API ${path} did not answer (${why})`, { cause: error });
+      failure.zapClosed = CLOSED.has(error?.cause?.code);
+      throw failure;
     }
     const body = await response.json().catch(() => null);
     return { response, body };
@@ -155,6 +167,12 @@ export function startZapAuth({
         await action('replacer/action/removeRule', { description: RULE });
         await setRule(credential);
       } catch (error) {
+        if (error.zapClosed && !stopped) {
+          log(
+            `ZAP's API closed ${elapsed()} s into the scan, with renewal ${state.renewals + 1} due; waiting for the scan to end`,
+          );
+          await clock.sleep(closeGraceMs);
+        }
         fail('renewal', error.message);
         return;
       }
