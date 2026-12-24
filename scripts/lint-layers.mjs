@@ -15,6 +15,11 @@
 //     `superagent`, `http`, `https`), calls the global `fetch` (one the file does not declare) or
 //     opens a context with `<x>.request.newContext()`. Requests go through a client over
 //     `BaseClient`, which records the evidence and applies auth and redaction.
+//   ai-layer-import
+//     A file of `helpers/`, `fixtures/`, `scripts/`, `services/` or `evals/`, outside `scripts/ai/`,
+//     whose import (the shapes of `core-imports-pack`) resolves into `scripts/ai/`. What a model
+//     writes there is advisory, so no gate, triage, adapter or spec may build on it: only an npm
+//     script runs the layer. Its own tests, `scripts/__tests__/ai-*.test.mjs`, may import it.
 //
 // Usage:
 //   node scripts/lint-layers.mjs [--root <dir>]   the repository (or another tree)
@@ -30,9 +35,12 @@ import { finding, report, selfTest } from './lib/lint.mjs';
 
 export const TOOL = 'lint-layers';
 export const FIXTURES = join(import.meta.dirname, '__fixtures__', 'lint-layers');
-export const RULES = ['core-imports-pack', 'spec-sends-request'];
+export const RULES = ['core-imports-pack', 'spec-sends-request', 'ai-layer-import'];
 
 const CORE_DIRS = ['helpers', 'fixtures', 'scripts'];
+const LINTED_DIRS = [...CORE_DIRS, 'services', 'evals'];
+const AI_LAYER = /^scripts\/ai(?:\/|$)/;
+const AI_TEST = /^scripts\/__tests__\/ai-[^/]+\.test\.mjs$/;
 const CODE_FILE = /\.(?:ts|mts|cts|js|mjs|cjs)$/;
 const SPEC_FILE = /^services\/[^/]+\/specs\/.+\.spec\.ts$/;
 const HTTP_PACKAGES = new Set([
@@ -89,15 +97,35 @@ function moduleSpecifiers(sf) {
   return found;
 }
 
+/** The relative imports of a file: `{ node, specifier, target }`, `target` from the tree's root. */
+function relativeImports(sf, file) {
+  return moduleSpecifiers(sf)
+    .filter(({ specifier }) => specifier.startsWith('.'))
+    .map((found) => ({
+      ...found,
+      target: posix.normalize(posix.join(posix.dirname(file), found.specifier)),
+    }));
+}
+
 function coreImportsPack(sf, file, add) {
-  for (const { node, specifier } of moduleSpecifiers(sf)) {
-    if (!specifier.startsWith('.')) continue;
-    const target = posix.normalize(posix.join(posix.dirname(file), specifier));
+  for (const { node, specifier, target } of relativeImports(sf, file)) {
     if (target === 'services' || target.startsWith('services/')) {
       add(
         'core-imports-pack',
         node,
         `imports "${specifier}" from a service pack; the core reads pack files by path, never by import`,
+      );
+    }
+  }
+}
+
+function aiLayerImport(sf, file, add) {
+  for (const { node, specifier, target } of relativeImports(sf, file)) {
+    if (AI_LAYER.test(target)) {
+      add(
+        'ai-layer-import',
+        node,
+        `imports "${specifier}" from scripts/ai/; what a model writes is advisory, and nothing builds on it`,
       );
     }
   }
@@ -172,7 +200,9 @@ function specSendsRequest(sf, add) {
 export function lintFile(text, file) {
   const core = CORE_DIRS.includes(file.split('/')[0]);
   const spec = SPEC_FILE.test(file);
-  if (!core && !spec) return [];
+  const outsideAi =
+    LINTED_DIRS.includes(file.split('/')[0]) && !AI_LAYER.test(file) && !AI_TEST.test(file);
+  if (!core && !spec && !outsideAi) return [];
   const sf = parse(text, file);
   const seen = new Map();
   const add = (rule, node, message) => {
@@ -182,14 +212,15 @@ export function lintFile(text, file) {
   };
   if (core) coreImportsPack(sf, file, add);
   if (spec) specSendsRequest(sf, add);
+  if (outsideAi) aiLayerImport(sf, file, add);
   return [...seen.values()];
 }
 
-/** Every core file and spec under `root`. */
+/** Every code file of the linted folders under `root`. */
 export function lintLayers(root = REPO_ROOT) {
-  return [...CORE_DIRS, 'services']
-    .flatMap((dir) => codeFiles(root, dir))
-    .flatMap((file) => lintFile(readFileSync(join(root, file), 'utf8'), file));
+  return LINTED_DIRS.flatMap((dir) => codeFiles(root, dir)).flatMap((file) =>
+    lintFile(readFileSync(join(root, file), 'utf8'), file),
+  );
 }
 
 function main() {

@@ -61,6 +61,7 @@
     "eval:design:calibrate": "node evals/qa-design/calibrate.mjs",
     "eval:design:live": "node evals/qa-design/live.mjs",
     "triage": "node scripts/triage.mjs",
+    "ai:summary": "node scripts/ai/summarize.mjs",
     "traceability": "node scripts/traceability.mjs",
     "traceability:write": "node scripts/traceability.mjs --write",
     "lanes:known-gap": "node scripts/known-gap-lane.mjs",
