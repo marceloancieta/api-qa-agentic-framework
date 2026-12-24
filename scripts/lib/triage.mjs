@@ -206,11 +206,11 @@ const count = (items, keyOf) =>
   items.reduce((tally, item) => ({ ...tally, [keyOf(item)]: (tally[keyOf(item)] ?? 0) + 1 }), {});
 
 /**
- * The triage of the latest run in `results` (as lib/results.mjs reads them), or null when no result
- * belongs to a pack. Results of the unit tests are left out, retries collapse to the last attempt,
- * and `service` keeps one pack.
+ * The latest run of the packs in `results` (as lib/results.mjs reads them): `{ latest, cases }`, its
+ * results and one `{ result, attempts }` per case, retries collapsed to the last attempt. Null when
+ * no result belongs to a pack. Results of the unit tests are left out, and `service` keeps one pack.
  */
-export function triageRun(results, { service } = {}) {
+export function latestPackRun(results, { service } = {}) {
   const ofPacks = results.filter((result) => {
     const pack = packOf(result);
     return pack !== null && (!service || pack === service);
@@ -218,7 +218,14 @@ export function triageRun(results, { service } = {}) {
   const latest = groupRuns(ofPacks).at(-1);
   if (!latest) return null;
   const { byKey } = lastAttempts(latest, (r) => r.historyId ?? r.fullName ?? r.file);
-  const cases = [...byKey.values()];
+  return { latest, cases: [...byKey.values()] };
+}
+
+/** The triage of the latest run in `results` (`latestPackRun`), or null when there is none. */
+export function triageRun(results, options) {
+  const run = latestPackRun(results, options);
+  if (!run) return null;
+  const { latest, cases } = run;
   const failures = cases
     .filter(({ result }) => !['passed', 'skipped'].includes(result.status))
     .map(({ result, attempts }) => ({
