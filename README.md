@@ -193,7 +193,7 @@ calls for, and whether the specs and docs still agree with it.
 
 | | |
 |---|---|
-| **Adds** | the `contract:*` scripts ([contract tooling](docs/contract-tooling.md)), registries of designed cases in `services/<pack>/registry/`, the linters, `coverage:status`, `traceability`, the lanes and the quality gate ([quality gates](docs/quality-gates.md)). `npm run gates` runs the checks among them (`contract:check`, the linters, `coverage:status`); the lanes, `traceability` and the quality gate run on their own. Plus the git hooks in `.githooks/`. |
+| **Adds** | the `contract:*` scripts ([contract tooling](docs/contract-tooling.md)), registries of designed cases in `services/<pack>/registry/`, the linters, `coverage:status`, `coverage:verified`, `traceability`, the lanes and the quality gate ([quality gates](docs/quality-gates.md)). `npm run gates` runs the checks among them (`contract:check`, the linters, `coverage:status`); the lanes, `traceability` and the quality gate run on their own. Plus the git hooks in `.githooks/`. |
 | **Needs** | the rest of `scripts/` and `schemas/`; each pack's tracked contract outputs (`docs/discovery/<pack>-digest.json`, `services/<pack>/generated/`), which `contract:check` verifies are current (the `contract:*` scripts regenerate them); registries in the format of [the registry rule](.claude/rules/registry.md); Docker for the DAST and performance lanes; gitleaks if you install the git hooks. |
 | **You can skip** | the agent-specific parts of `.claude/` (skills, agents, hooks). The files in `.claude/rules/` still describe the conventions the linters enforce, so read them as documentation. |
 

@@ -151,6 +151,9 @@ pipeline {
               shell 'npm run coverage:status'
             }
             catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+              shell 'npm run coverage:verified -- --service petstore'
+            }
+            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
               shell 'npm run quality:gate'
             }
           }

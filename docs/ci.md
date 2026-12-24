@@ -141,6 +141,7 @@ Runs only when `gates` passed. Every step fails the job when its command fails. 
 | Rebuild the local tool's definitions | Only for the example's `local` tool: its store (`reports/tm/local`) is not tracked, so a fresh runner starts empty, and `npm run tm:publish` rebuilds the definitions from the registries. A real definitions-first tool is published by `qa-publish` after its review gate, never by CI; a results-first tool (Allure TestOps) needs no definitions. |
 | `npm run tm:report -- --service petstore` | Reports the suite and the destructive lane as one run to the configured tool. |
 | `npm run coverage:status` | The gates ran it without results. Here it also checks that every published case has a result in this run and that no blocked case passed. |
+| `npm run coverage:verified -- --service petstore` | Which statuses the registries claim the passing cases of this run proved ([verified coverage](quality-gates.md#verified-coverage), CON-10). Advisory: it fails only without a run to read. Its Markdown is added to the job summary. |
 | `npm run quality:gate` | The verdict from `qa-config.quality_gate`. A FAIL fails the job, a REVIEW does not. The Markdown summary is added to the job summary. |
 | `npm run scan:artifacts` (the artifact) | Last before the upload, after every step that writes a report or a log, and even when an earlier step failed. With a finding the job fails and the artifact is not uploaded: uploading would publish the credential. |
 
@@ -165,7 +166,7 @@ runner.
 | `npm run vampi:up` | Starts both modes and creates their databases (VN-01). |
 | `npm run lanes:faults -- --service vampi` | The [fault-detection lane](quality-gates.md#fault-detection-lane): the pack on both modes. The cases of `services/vampi/faults.json` must fail on the vulnerable one and pass on the secure one, and no other case may fail (VN-09): an authorization matrix that stops failing there has stopped detecting the flaw. First, because every run clears `allure-results/`. |
 | `npx playwright test --project=api-vampi` | The pack on the secure mode, after `preflight-vampi`. |
-| `npm run coverage:status`, `npm run quality:gate`, the Allure report | As in `e2e`, on the secure-mode run; the gate also judges the lane's report (`fault_detection`). The run is not reported to the test-management tool; only the Petstore's is. |
+| `npm run coverage:status`, `npm run coverage:verified`, `npm run quality:gate`, the Allure report | As in `e2e`, on the secure-mode run; the gate also judges the lane's report (`fault_detection`). The run is not reported to the test-management tool; only the Petstore's is. |
 | `npm run scan:artifacts` | As in `e2e`, last before the upload, which it skips with a finding. |
 
 ### `e2e-keycloak`

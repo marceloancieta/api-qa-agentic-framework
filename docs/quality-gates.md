@@ -48,6 +48,45 @@ against the specs and the latest results, and compares each registry with the fl
 `npm run traceability` prints the requirement → case → technique → spec → status → result → defect
 matrix, and `traceability:write` writes it to `docs/traceability/<pack>.md`.
 
+### Verified coverage
+
+`coverage:status` counts what the registries say. `npm run coverage:verified` (CON-10) compares it
+with what the latest run in `allure-results/` proved. It sends nothing, takes `--service <pack>`,
+`--results <dir>`, `--out <dir>` and `--json`, and writes `reports/coverage/verified.json` and a
+Markdown summary next to it.
+
+- **What counts as proof**: the exchanges attached to the cases that passed. Each request is mapped to
+  its operation through the OpenAPI normalizer, path templates included, and each answer to a status
+  the contract declares: the exact one, a range such as `4XX`, or `default`.
+- **What counts as a claim**: the operations a case's **Request** names in its registry and the
+  statuses its **Expected** gives (`scripts/lib/claims.mjs`). A negated or hypothetical status is no
+  claim, and alternatives ("`400` (or `422`)") are one claim.
+
+For each operation the report lists the statuses:
+
+| Column | Holds |
+|---|---|
+| declared | what the contract declares |
+| claimed | what the registries claim |
+| proven | claimed, and received by a passing case that claims it |
+| also seen | received in a passing case, but claimed by none of them, such as the answers of setup calls |
+| undeclared | received, but not in the contract |
+
+A claim no passing case proved is listed apart with its reason:
+
+| Reason | Means |
+|---|---|
+| `not-seen` | the case passed without receiving the status: its registry entry or its spec is wrong |
+| `elsewhere` | the case passed and received the status only from an operation its **Request** does not name: name the control read there, or the status came from a setup call and proves nothing |
+| `not-passed` | the case failed or was skipped |
+| `known-gap` | the case is armed and failed as expected, which proves nothing |
+| `not-run` | the case has no result in this run |
+
+Cases not automated yet are only counted, and requests that match no operation of the contract are
+listed too. The report is advisory: it exits 0 whatever it found, and 2 when there is no run of a
+designed case to read or the options are wrong. Start with `not-seen` and `elsewhere`: the other reasons say
+something about the run, these two about the registry or the spec.
+
 ## Lanes
 
 | Command | Runs |

@@ -52,6 +52,12 @@ together. Moving a case to another file changes neither its code nor its number.
 Any other key is a finding. The floor, the gap and the coverage are **not** header keys: they are
 computed by `npm run coverage:status` and would go stale if written by hand (L-08).
 
+## Case details
+
+In a case's details, **Request** names each operation it calls (`GET /pet/<PET_ID>`) and **Expected**
+gives every status the case asserts, as code (`404`). `npm run coverage:verified` reads both as the
+case's claims ([verified coverage](../../docs/quality-gates.md#verified-coverage)).
+
 ## Status lifecycle
 
 `draft` -> `approved` -> `automated` -> `published`, plus `blocked`.
