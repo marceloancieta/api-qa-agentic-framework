@@ -223,6 +223,78 @@ test('a rule ZAP refuses during a renewal is a renewal failure, named without th
   await auth.stop();
 });
 
+/** A ZAP whose API closes after the first rule: every renewal's call fails with `code`. */
+function closingZap(code) {
+  return fakeZap({
+    answer: (path) => {
+      if (path !== REMOVE) return null;
+      throw new TypeError('fetch failed', { cause: { code } });
+    },
+  });
+}
+
+test('a renewal due while ZAP shuts down is no failure: its API is closed and the scan ends', async () => {
+  for (const code of ['ECONNREFUSED', 'ECONNRESET', 'UND_ERR_SOCKET']) {
+    const clock = fakeClock();
+    const { auth, lines } = start(clock, closingZap(code), issuer(clock));
+    await settle();
+    await clock.fire();
+    assert.equal(auth.state.failure, null, `${code}: undecided while the scan may be ending`);
+    await auth.stop();
+    assert.equal(auth.state.failure, null, code);
+    assert.equal(auth.state.renewals, 0);
+    assert.deepEqual(lines.slice(1), [
+      "ZAP's API closed 50 s into the scan, with renewal 1 due; waiting for the scan to end",
+    ]);
+    assert.deepEqual(clock.pending, [], 'no timer left');
+  }
+});
+
+test("a scan that goes on after ZAP's API closed has a failed renewal", async () => {
+  const clock = fakeClock();
+  const { auth, lines } = start(clock, closingZap('ECONNREFUSED'), issuer(clock));
+  await settle();
+  await clock.fire();
+  assert.equal(await clock.fire(), 60_000, 'waited closeGraceMs');
+  assert.deepEqual(auth.state.failure, {
+    stage: 'renewal',
+    at: 110,
+    reason: "ZAP's API replacer/action/removeRule did not answer (ECONNREFUSED)",
+  });
+  assert.match(lines.at(-1), /no further renewal$/);
+  await auth.stop();
+});
+
+test('a call ZAP does not answer in time, or a login that is refused, gets no grace', async () => {
+  const clock = fakeClock();
+  const slow = fakeZap({
+    answer: (path) => {
+      if (path !== REMOVE) return null;
+      throw new DOMException('timed out', 'TimeoutError');
+    },
+  });
+  const timedOut = start(clock, slow, issuer(clock));
+  await settle();
+  await clock.fire();
+  assert.match(timedOut.auth.state.failure.reason, /no answer within 10 s/);
+
+  // The API under test refusing the connection is not ZAP closing.
+  const other = fakeClock();
+  const credentials = issuer(other);
+  const { obtain } = credentials;
+  credentials.obtain = async () => ({
+    ...(await obtain()),
+    renew: async () => {
+      const refused = new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } });
+      throw new Error('Login at /login did not answer.', { cause: refused });
+    },
+  });
+  const login = start(other, fakeZap(), credentials);
+  await settle();
+  await other.fire();
+  assert.equal(login.auth.state.failure?.reason, 'Login at /login did not answer');
+});
+
 test('a credential that cannot be obtained, or a first rule ZAP refuses, leaves it unset', async () => {
   const clock = fakeClock();
   const broken = {

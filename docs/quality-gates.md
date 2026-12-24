@@ -131,8 +131,9 @@ message about a missing variable names it only when the name has the shape of on
   rule. A rule that was never set, or a renewal that failed, makes the scan untrusted (exit 2): the
   rest of it ran without a valid credential. The usual cause is an attacked operation that changed
   or removed the scan user's credentials, such as a password change of the caller's own account;
-  keep it out with `dast-exclude.txt`. The lane also obtains the credential once before the scan,
-  so a refused login stops it before ZAP starts.
+  keep it out with `dast-exclude.txt`. A renewal that falls due while ZAP shuts down finds its API
+  closed; that is a failure only when the scan is still running a minute later (GATE-40). The lane
+  also obtains the credential once before the scan, so a refused login stops it before ZAP starts.
 - **Performance.** The credential reaches k6 through the environment of the `docker compose run`
   call only (`QA_PERF_AUTH_HEADER`, `QA_PERF_AUTH_VALUE`), never the command line or the plan file,
   because `reports/` is uploaded as a CI artifact. k6 cannot renew a token, so the lane refuses
