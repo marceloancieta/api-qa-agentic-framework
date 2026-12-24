@@ -8,7 +8,7 @@ that connects them.
 npm create api-qa my-api-tests
 ```
 
-Needs Node 22 or later and git; Docker runs the example APIs.
+Needs Node 22.18 or later on the 22 line, 24.11 or later on the 24 line, or 26 or later, and git; Docker runs the example APIs.
 
 ## What it does
 

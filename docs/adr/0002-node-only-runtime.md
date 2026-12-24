@@ -11,8 +11,8 @@ Windows PowerShell scripts do not run on a stock Linux CI agent.
 
 ## Decision
 
-Node (>= 22) is the only runtime; Docker is the only other contributor dependency (for the example
-API). Tests use Playwright + TypeScript (`@playwright/test`). Hooks and scripts are Node ES modules;
+Node (`engines` in `package.json` gives the range) is the only runtime; Docker is the only other
+contributor dependency (for the example API). Tests use Playwright + TypeScript (`@playwright/test`). Hooks and scripts are Node ES modules;
 there are no PowerShell or Python scripts. Spec parsing has a single implementation, the OpenAPI
 normalizer (ADR 0003), so two parsers can never disagree.
 
