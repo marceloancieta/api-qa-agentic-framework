@@ -66,7 +66,9 @@ for (const file of ['Jenkinsfile', 'Jenkinsfile.drift']) {
   test(`${file} publishes only what its scan passed`, () => {
     const lines = readFileSync(join(REPO_ROOT, file), 'utf8').split(/\r?\n/);
     const publishing = lines.flatMap((line, index) =>
-      /^\s*(archiveArtifacts|junit|allure)\(|npm run tm:report/.test(line) ? [index] : [],
+      /^\s*(archiveArtifacts|junit|allure)\(/.test(line) || line.includes('npm run tm:report')
+        ? [index]
+        : [],
     );
     assert.ok(publishing.length > 0);
     for (const index of publishing) {
