@@ -72,7 +72,8 @@ A disagreement between two files about a fact missing from this table means the 
 | `.claude/rules/reporting.md` | `helpers/case-meta.ts`, the adapters, `docs/test-management.md`, `qa-publish`, `qa-run` |
 | `docs/references/bug-reporting.md` or `docs/references/defect-rubric.md` | `qa-report-bug`, the registry rule's Defect column, `cited-status` |
 | `docs/references/contract-analysis.md` | `qa-intake`, `qa-design`, `docs/templates/feature-contract.md` |
-| a phase skill | `CLAUDE.md` (the pipeline table), the skills before and after it |
+| a phase skill | `CLAUDE.md` (the pipeline table), the skills before and after it, the phase diagram of `README.md` when a phase or its gate changes |
+| the results in `evals/qa-design/README.md` | `README.md` (what a run gives), which says in words what they show |
 | `qa-design`, or the reviewed Petstore `store` registry | the designer's prompt in `evals/qa-design/live.mjs`, the mutants in `evals/qa-design/lib/mutants.mjs` |
 | an agent in `.claude/agents/` | `CLAUDE.md` (the agents table), the skills that launch it, `scripts/__tests__/agent-guide.test.mjs` |
 | `.githooks/`, or when the gates must run | `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md` (step 3 and the hooks table), `README.md`, `docs/onboarding.md`, `docs/quality-gates.md`, `docs/guides/add-a-test-case.md` |
