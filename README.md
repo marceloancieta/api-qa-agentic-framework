@@ -283,7 +283,7 @@ None of these is needed for a green run. Turn on what your project uses.
   ([triage of a run](docs/quality-gates.md#triage-of-a-run)).
 - **Artifact scan.** `npm run scan:artifacts` looks for the values of the active environment's
   credentials and for credential-shaped text in what a run leaves: results, reports and Playwright
-  traces. The e2e jobs run it before uploading, and do not upload with a finding
+  traces. Every CI job that uploads runs it first, and uploads nothing with a finding
   ([credentials in what a run publishes](docs/quality-gates.md#credentials-in-what-a-run-publishes)).
 - **Security scan, performance smoke and differential lane.** A pack opts into each lane's policy
   with its optional files ([what a pack holds](.claude/rules/service-packs.md#what-a-pack-holds));

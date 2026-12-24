@@ -8,6 +8,8 @@
 //
 // Agent requirements and plugins: the same as the Jenkinsfile next to this one.
 
+import groovy.transform.Field
+
 def shell(Map options = [:], String command) {
   if (isUnix()) {
     return sh(options + [script: command])
@@ -38,6 +40,51 @@ def captured(String name, String npmScript) {
   int status = shell(returnStatus: true, "npm run --silent ${npmScript} > ${nativePath(file)} 2>&1")
   echo readFile(file)
   return status
+}
+
+// False from the first artifact scan that finds a credential, or cannot run (CI-23). Only the two
+// functions below touch it: a closure that assigns a field sets a variable of the script instead.
+@Field boolean scansPassed = true
+
+/** Whether the build may archive and publish: no artifact scan has failed so far. */
+def publishable() {
+  return scansPassed
+}
+
+/**
+ * Scans what the build would publish (docs/quality-gates.md, credentials in what a run publishes). A
+ * finding fails the build and stops the publishing. The flag is down while the scan runs, so an
+ * aborted scan never leaves it up.
+ */
+def scanArtifacts() {
+  boolean before = scansPassed
+  scansPassed = false
+  boolean passed = shell(returnStatus: true, 'npm run scan:artifacts') == 0
+  scansPassed = before && passed
+  if (!passed) {
+    catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+      error('The artifact scan did not pass, so this build archives and publishes nothing.')
+    }
+  }
+}
+
+/**
+ * Runs a pack's steps, then keeps the logs of its services when something failed, and scans. The scan
+ * searches for the values of the pack's credentials, which only the environment around this call
+ * holds: a scan in the post steps could not see them.
+ */
+def scanned(String pack, String services, Closure body) {
+  boolean completed = false
+  try {
+    body()
+    completed = true
+  } finally {
+    if (!completed || currentBuild.currentResult == 'FAILURE') {
+      writeFile(file: 'reports/.keep', text: '')
+      shell(returnStatus: true, "docker compose logs --no-color ${services} > ${nativePath("reports/${pack}.log")} 2>&1")
+    }
+    scanArtifacts()
+  }
 }
 
 pipeline {
@@ -102,44 +149,46 @@ pipeline {
         script {
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
             withApiEnvironment {
-              timeout(time: 5, unit: 'MINUTES') {
-                shell 'npm run petstore:up'
-              }
-
-              String contract = setting('CONTRACT_ENV')
-              List<String> contractEnv = contract ? ["QA_ENV=${contract}"] : []
-              int digest = 0
-              withEnv(contractEnv) {
-                digest = captured('petstore-digest', 'contract:digest:live -- --service petstore')
-              }
-              // 0: no structural drift. 1: drift, recorded; the stage fails after the lanes.
-              // Anything else: the contract could not be compared, which stops the stage now.
-              if (digest > 1) {
-                error("The live contract could not be compared with the tracked digest (exit ${digest}).")
-              }
-
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                if (captured('petstore-known-gap', 'lanes:known-gap -- --service petstore') != 0) {
-                  error('The known-gap lane failed.')
+              scanned('petstore', 'petstore') {
+                timeout(time: 5, unit: 'MINUTES') {
+                  shell 'npm run petstore:up'
                 }
-              }
-              if (digest == 1) {
+
+                String contract = setting('CONTRACT_ENV')
+                List<String> contractEnv = contract ? ["QA_ENV=${contract}"] : []
+                int digest = 0
                 withEnv(contractEnv) {
-                  catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                    if (captured('petstore-published-changed', 'lanes:published:changed:live -- --service petstore') != 0) {
-                      error('The published cases on changed operations failed.')
+                  digest = captured('petstore-digest', 'contract:digest:live -- --service petstore')
+                }
+                // 0: no structural drift. 1: drift, recorded; the stage fails after the lanes.
+                // Anything else: the contract could not be compared, which stops the stage now.
+                if (digest > 1) {
+                  error("The live contract could not be compared with the tracked digest (exit ${digest}).")
+                }
+
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  if (captured('petstore-known-gap', 'lanes:known-gap -- --service petstore') != 0) {
+                    error('The known-gap lane failed.')
+                  }
+                }
+                if (digest == 1) {
+                  withEnv(contractEnv) {
+                    catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                      if (captured('petstore-published-changed', 'lanes:published:changed:live -- --service petstore') != 0) {
+                        error('The published cases on changed operations failed.')
+                      }
                     }
                   }
                 }
-              }
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                if (captured('petstore-published', 'lanes:published -- --service petstore') != 0) {
-                  error('The published-case lane failed.')
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  if (captured('petstore-published', 'lanes:published -- --service petstore') != 0) {
+                    error('The published-case lane failed.')
+                  }
                 }
-              }
 
-              if (digest == 1) {
-                error('The live contract moved. Review the change, then refresh the pack contract and its digest in a pull request (docs/ci.md).')
+                if (digest == 1) {
+                  error('The live contract moved. Review the change, then refresh the pack contract and its digest in a pull request (docs/ci.md).')
+                }
               }
             }
           }
@@ -155,35 +204,37 @@ pipeline {
         script {
           catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
             withVampiUsers {
-              timeout(time: 5, unit: 'MINUTES') {
-                shell 'npm run vampi:up'
-              }
-
-              int digest = captured('vampi-digest', 'contract:digest:live -- --service vampi')
-              if (digest > 1) {
-                error("The live contract could not be compared with the tracked digest (exit ${digest}).")
-              }
-
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                if (captured('vampi-known-gap', 'lanes:known-gap -- --service vampi') != 0) {
-                  error('The known-gap lane failed.')
+              scanned('vampi', 'vampi-secure vampi-vulnerable') {
+                timeout(time: 5, unit: 'MINUTES') {
+                  shell 'npm run vampi:up'
                 }
-              }
-              if (digest == 1) {
+
+                int digest = captured('vampi-digest', 'contract:digest:live -- --service vampi')
+                if (digest > 1) {
+                  error("The live contract could not be compared with the tracked digest (exit ${digest}).")
+                }
+
                 catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                  if (captured('vampi-published-changed', 'lanes:published:changed:live -- --service vampi') != 0) {
-                    error('The published cases on changed operations failed.')
+                  if (captured('vampi-known-gap', 'lanes:known-gap -- --service vampi') != 0) {
+                    error('The known-gap lane failed.')
                   }
                 }
-              }
-              catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                if (captured('vampi-published', 'lanes:published -- --service vampi') != 0) {
-                  error('The published-case lane failed.')
+                if (digest == 1) {
+                  catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                    if (captured('vampi-published-changed', 'lanes:published:changed:live -- --service vampi') != 0) {
+                      error('The published cases on changed operations failed.')
+                    }
+                  }
                 }
-              }
+                catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+                  if (captured('vampi-published', 'lanes:published -- --service vampi') != 0) {
+                    error('The published-case lane failed.')
+                  }
+                }
 
-              if (digest == 1) {
-                error('The live contract moved. Review the change, then refresh the pack contract and its digest in a pull request (docs/ci.md).')
+                if (digest == 1) {
+                  error('The live contract moved. Review the change, then refresh the pack contract and its digest in a pull request (docs/ci.md).')
+                }
               }
             }
           }
@@ -217,14 +268,12 @@ pipeline {
         if (fileExists('allure-results')) {
           shell(returnStatus: true, 'npm run report:html')
         }
-      }
-      archiveArtifacts(artifacts: 'reports/**, allure-results/**, playwright-report/**', allowEmptyArchive: true)
-    }
-    failure {
-      script {
-        shell(returnStatus: true, "docker compose logs --no-color petstore > ${nativePath('reports/petstore.log')} 2>&1")
-        shell(returnStatus: true, "docker compose logs --no-color vampi-secure vampi-vulnerable > ${nativePath('reports/vampi.log')} 2>&1")
-        archiveArtifacts(artifacts: 'reports/petstore.log, reports/vampi.log', allowEmptyArchive: true)
+        // Once more over everything, for the credential formats: the report above is new, and the
+        // keycloak stage, which holds no credential, does not scan.
+        scanArtifacts()
+        if (publishable()) {
+          archiveArtifacts(artifacts: 'reports/**, allure-results/**, playwright-report/**', allowEmptyArchive: true)
+        }
       }
     }
     cleanup {
