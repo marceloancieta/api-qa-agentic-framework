@@ -393,6 +393,7 @@ mutant is tested. A sandbox is not a checkout: it lives under `reports/`, which 
 Stryker changes the files it copies, so a suite that reads the repository's git or its own files
 can pass in the gates and fail there (GATE-39). The `mutation (dry run)` job of `ci.yml` runs it
 on every pull request, so such a break shows before someone needs a mutation score.
+The local env files of the root stay out of the sandbox, so no suite can depend on them (GATE-41).
 
 ## Triage of a run
 

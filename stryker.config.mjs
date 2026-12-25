@@ -34,8 +34,13 @@ export default {
   // Run output and tool caches are not needed in the sandbox copy. Each pattern starts with `/` so it
   // matches only at the root: a bare name also matches tracked folders deeper down that the suites
   // need, such as scripts/tm/adapters/allure-report and the reports/ and allure-results/ of the
-  // fixtures (GATE-39).
+  // fixtures (GATE-39). The local env files hold credentials, so they stay out of the copy too; the
+  // tracked example comes back in, because the suites read it (GATE-41). Order matters: the last
+  // pattern that matches wins.
   ignorePatterns: [
+    '/.env',
+    '/.env.*',
+    '!/.env.example',
     '/reports',
     '/allure-results',
     '/allure-report',
