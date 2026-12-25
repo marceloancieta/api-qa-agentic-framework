@@ -5,6 +5,87 @@ All notable changes to this project are recorded here. The format follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html), and each section is generated from the
 commit history by `scripts/changelog.mjs`.
 
+## [0.9.0] - 2026-12-25
+
+### Upgrading from 0.8.0
+
+- **Taking this release.** `npm run framework:update -- --to v0.9.0` takes it from the release
+  `.framework-release` records. `package.json` and its lockfile conflict on your own `name` and
+  `version`, as with any release: keep yours, then run `npm install --package-lock-only` and
+  `npm ci`. The `overrides` of `package.json` now hold `dompurify` 3.5.1 under
+  `@allurereport/web-commons`, `glob` 14.0.8 and `minimatch` 11.0.11: keep them all
+  ([CI security](docs/ci-security.md) says when each can go). The pinned actions move too
+  (`actions/setup-node` 7.2.0, `github/codeql-action` 4.39.5, `anthropics/claude-code-action`
+  1.0.296), so a workflow you changed may conflict.
+- **Node 22.18, 24.11 or 26.** `engines` is `^22.18.0 || ^24.11.0 || >=26.0.0`, what the locked
+  dependencies accept; it was `>=22`. Node 23 and 25, and older releases of the 22 and 24 lines,
+  are out of the range.
+- **An upload needs the artifact scan.** `scripts/__tests__/artifact-upload.test.mjs` runs in
+  `test:scripts` and reads every workflow in `.github/workflows/` and both Jenkinsfiles, yours
+  included: each `actions/upload-artifact` step needs `npm run scan:artifacts` right before it and
+  a condition that waits for it, as in `ci.yml`.
+- **The scan can stop a run that passed.** It fails when `allure-results/`, `playwright-report/` or
+  `reports/` holds the value of a credential in use or a text with a credential's format. A real
+  one is a leak to fix; a public text, such as an example token in a contract, goes in the pack's
+  `artifact-scan-ignore.tsv` with its reason
+  ([quality gates](docs/quality-gates.md#credentials-in-what-a-run-publishes)).
+- **VAmPI's BOLA check is a lane.** The `check-bola-detection` script of `services/vampi/` is gone. A
+  pipeline of yours that calls it runs `npm run lanes:faults -- --service vampi` instead, before the suite,
+  because the lane replaces the results of the run before it.
+- **New jobs in `ci.yml`.** `scripts (node 22.18.0)`, `scripts (node current)` and
+  `mutation (dry run)` run on every pull request. None is a required check. `perf.yml` now needs
+  `actions: read`, to compare with the last green run on `main`.
+- **New options, all off until you set them.** `budgets` in a pack's `perf.json`, and
+  `quality_gate.p95_latency.regression`, `quality_gate.fault_detection` and `ai` in qa-config
+  ([quality gates](docs/quality-gates.md)). A project without a `qa-config.json` of its own reads
+  `qa-config.example.json`, which sets `regression` and `fault_detection`.
+- **Writes are measured by `qa-automate`.** The rules used to send that measurement to an execution
+  run before design. A write that no spec has sent yet stays marked unmeasured in the contract doc
+  until the first run of its specs (`.claude/rules/modes.md`).
+
+### Features
+
+- **ai:** add optional model-written summaries (#164) (FUT-18) `78a4284`
+- **ci:** scan what every lane and Jenkins build publishes (#167) (CI-23) `c961948`
+- **contract:** report what the passing cases of a run proved (#162) (CON-10) `894dae0`
+- **evals:** eval the cases qa-design writes (#163) (AGT-03) `f1aefb0`
+- **gates:** scan what a run publishes for credentials (#155) (GATE-35) `07578b2`
+- **gates:** tell seed-dependent cases from flaky ones (#157) (GATE-36) `d8fc9e7`
+- **gates:** judge the p95 of each operation with a budget (#158) (GATE-37) `946e737`
+- **gates:** compare each p95 with the previous run (#160) (GATE-38) `e25082b`
+- **gates:** prove that a suite detects the faults it should (#161) (FUT-17) `4f0c0b8`
+- **tm:** triage the failures of a run by fixed rules (#156) (TM-11) `70fc098`
+
+### Fixes
+
+- **gates:** read the child's TAP on every Node and run the suites on the current release (#153) (GATE-34) `8ddd62d`
+- **gates:** make Stryker's dry run pass and run it in CI (#154) (GATE-39) `b4dbce8`
+- **gates:** tell a ZAP that is closing from a failed renewal (#166) (GATE-40) `6c42f45`
+- **helpers:** mask sent secrets by value in evidence (#159) (CORE-20) `31cd10d`
+
+### Other
+
+- **build(deps):** take the patched releases that npm audit asks for (#151) (CI-22) `0552d00`
+- **chore(ci):** run the pull request review on Haiku 5.5 (#171) (CI-24) `0b7edb0`
+- **chore(deps):** declare the Node range the dependencies accept (#168) (CORE-21) `1297466`
+- **chore(gates):** keep the local env files out of Stryker's sandbox (#173) (GATE-41) `6b0808e`
+- **docs(backlog):** plan v0.9.0 (#149) (CI-22) `252e276`
+- **docs(backlog):** add GATE-38, FUT-17, CON-10, FUT-18 and GATE-39 to v0.9.0 (#150) (FUT-17) `bca7d4e`
+- **docs(petstore):** cite what backs four undeclared statuses (#170) (PET-07) `2b90f63`
+- **docs(process):** give the measurement of writes to qa-automate (#172) (PROC-18) `814800a`
+- **docs(readme):** show what a run gives near the top (#165) (DOC-19) `85af971`
+- **docs(release):** bring the documentation in step with the code (#169) (DOC-20) `afcf52d`
+
+### Not conventional
+
+- ci(deps): Bump the actions-minor-patch group across 1 directory with 4 updates (#148) `db5b3e1` (no backlog id after the colon)
+- build(deps-dev): Bump the npm-minor-patch group across 1 directory with 11 updates (#147) `892f1e8` (no backlog id after the colon)
+
+Dependabot updates: their titles carry no backlog id, so their pull requests skip the `title`
+check ([CI](docs/ci.md)). They move the development dependencies, `@playwright/test` to 1.65.2,
+`@stryker-mutator/core` to 10.1.1, `allure` to 3.33.0, `eslint` to 10.16.0, `prettier` to 3.10.2
+and `typescript-eslint` to 8.75.0 among them, and the pinned actions listed above.
+
 ## [0.8.0] - 2026-11-09
 
 ### Upgrading from 0.7.0
